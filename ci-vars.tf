@@ -44,16 +44,6 @@ locals {
     TF_VAR_discord_bot_token        = var.discord_bot_token
     TF_VAR_discord_management_token = var.discord_management_token
 
-    # 511.org transit token (BART_API_KEY in docker-apps) -- pushed as of
-    # 2026-09-21, consumed for real by apps/'s module.bart_api_key.
-    # See its description in variables.tf.
-    TF_VAR_bart_api_key = var.bart_api_key
-
-    # 511.org transit token (FIVE11_API_KEY in the mirror pods) -- consumed by
-    # apps/'s module.five11_api_key. See its description in
-    # variables.tf.
-    TF_VAR_five11_api_key = var.five11_api_key
-
     # Backstage externalAccess static token for the local MCP client -- pushed
     # as of 2026-09-28, consumed for real by apps/'s
     # module.backstage_mcp_token. See its description in
@@ -168,8 +158,6 @@ locals {
     TF_VAR_discord_bot_token_rotated_at             = time_static.discord_bot_token_rotated_at.rfc3339
     TF_VAR_discord_management_token_rotated_at      = time_static.discord_management_token_rotated_at.rfc3339
     TF_VAR_cloudflare_api_token_rotated_at          = time_static.cloudflare_api_token_rotated_at.rfc3339
-    TF_VAR_bart_api_key_rotated_at                  = time_static.bart_api_key_rotated_at.rfc3339
-    TF_VAR_five11_api_key_rotated_at                = time_static.five11_api_key_rotated_at.rfc3339
     TF_VAR_backstage_mcp_token_rotated_at           = time_static.backstage_mcp_token_rotated_at.rfc3339
     TF_VAR_hathor_vpn_private_key_rotated_at        = time_static.hathor_vpn_private_key_rotated_at.rfc3339
     TF_VAR_hathor_url_token_rotated_at              = time_static.hathor_url_token_rotated_at.rfc3339
