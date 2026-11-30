@@ -81,21 +81,6 @@ resource "time_static" "cloudflare_api_token_rotated_at" {
   }
 }
 
-# OpenWeather API key, shared by all three MagicMirror sites -- reaches the
-# cluster via apps/'s module.openweather_api_key (one module call,
-# one Secret in each of the three mirror namespaces). Previously hand-sealed into
-# each site's mirror-api-keys SealedSecret (docker-apps); new as of
-# 2026-09-20, so its first apply stamps "today" same as any brand-new tfvar
-# (see Caveat #2 above). See docs/projects/sealed-secrets-terraform-admin-migration.md.
-resource "terraform_data" "openweather_api_key_version" {
-  triggers_replace = [sha256(var.openweather_api_key)]
-}
-resource "time_static" "openweather_api_key_rotated_at" {
-  triggers = {
-    version = terraform_data.openweather_api_key_version.id
-  }
-}
-
 # BART_API_KEY (really a 511.org transit token), shared by mirror-dublin,
 # mirror-concord and mirror-sanjose -- reaches the cluster via apps/'s
 # module.bart_api_key (one module call, one Secret per

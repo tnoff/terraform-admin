@@ -147,7 +147,7 @@ variable "discord_management_token" {
 }
 
 variable "openweather_api_key" {
-  description = "Free-tier OpenWeather API key, shared by all three MagicMirror sites. Pushed to terraform's CI and consumed by apps/'s module.openweather_api_key, which creates the mirror-openweather-key Secret in each of the mirror-sanjose/mirror-dublin/mirror-concord namespaces directly -- previously hand-sealed into each site's mirror-api-keys SealedSecret (docker-apps), a triple-seal-on-rotation risk in the same shape as discord_bot_token, just caught before an incident rather than after one. See docs/projects/sealed-secrets-terraform-admin-migration.md. See bart_api_key below for the same treatment applied to the other mirror-api-keys entry."
+  description = "Free-tier OpenWeather API key, shared by all three MagicMirror sites. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the mirror-openweather-key Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341). See bart_api_key below for the other mirror-api-keys entry."
   type        = string
   sensitive   = true
 }
