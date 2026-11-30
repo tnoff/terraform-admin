@@ -153,13 +153,13 @@ variable "openweather_api_key" {
 }
 
 variable "bart_api_key" {
-  description = "Free-tier 511.org transit token (BART's own GTFS-RT feed needs no key; this is what MMM-BartTimes' apiKey config field actually authenticates against 511 with), shared by the mirror-dublin/mirror-concord/mirror-sanjose sites. Pushed to terraform's CI and consumed by apps/'s module.bart_api_key, which creates the mirror-bart-key Secret in each of those namespaces directly -- previously hand-sealed as BART_API_KEY in each site's mirror-api-keys SealedSecret (docker-apps) alongside OPENWEATHER_API_KEY, a dual-seal-on-rotation risk in the same shape openweather_api_key above was corrected for; this variable closes the same gap for the key that shared its SealedSecret. See docs/projects/sealed-secrets-terraform-admin-migration.md."
+  description = "Free-tier 511.org transit token for mirror-concord (MMM-BartTimes apiKey). Written to the runtime secrets vault (runtime-secrets.tf) and synced into the mirror-bart-key Secret by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "five11_api_key" {
-  description = "Free-tier 511.org transit token (api.511.org), read by MMM-BartTimes' node helper as FIVE11_API_KEY for the mirror-dublin and mirror-sanjose boards (VTA and ACE via 511). Pushed to terraform's CI and consumed by apps/'s module.five11_api_key, which creates the mirror-511-key Secret in each of those namespaces directly. Supplied to the pod through the environment, never the module config, because everything in config is served publicly at /config/. Distinct from bart_api_key, which is the legacy key shared with the BART site."
+  description = "Free-tier 511.org transit token for mirror-dublin and mirror-sanjose (MMM-BartTimes apiKey). Written to the runtime secrets vault (runtime-secrets.tf) and synced into the mirror-511-key Secret by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
