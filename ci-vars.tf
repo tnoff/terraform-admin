@@ -44,11 +44,6 @@ locals {
     TF_VAR_discord_bot_token        = var.discord_bot_token
     TF_VAR_discord_management_token = var.discord_management_token
 
-    # OpenWeather API key -- pushed as of 2026-09-20, consumed for real by
-    # apps/'s module.openweather_api_key. See its description
-    # in variables.tf.
-    TF_VAR_openweather_api_key = var.openweather_api_key
-
     # 511.org transit token (BART_API_KEY in docker-apps) -- pushed as of
     # 2026-09-21, consumed for real by apps/'s module.bart_api_key.
     # See its description in variables.tf.
@@ -173,7 +168,6 @@ locals {
     TF_VAR_discord_bot_token_rotated_at             = time_static.discord_bot_token_rotated_at.rfc3339
     TF_VAR_discord_management_token_rotated_at      = time_static.discord_management_token_rotated_at.rfc3339
     TF_VAR_cloudflare_api_token_rotated_at          = time_static.cloudflare_api_token_rotated_at.rfc3339
-    TF_VAR_openweather_api_key_rotated_at           = time_static.openweather_api_key_rotated_at.rfc3339
     TF_VAR_bart_api_key_rotated_at                  = time_static.bart_api_key_rotated_at.rfc3339
     TF_VAR_five11_api_key_rotated_at                = time_static.five11_api_key_rotated_at.rfc3339
     TF_VAR_backstage_mcp_token_rotated_at           = time_static.backstage_mcp_token_rotated_at.rfc3339

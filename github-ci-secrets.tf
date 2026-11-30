@@ -38,7 +38,6 @@ locals {
     "TF_VAR_discord_bot_token_rotated_at",
     "TF_VAR_discord_management_token_rotated_at",
     "TF_VAR_cloudflare_api_token_rotated_at",
-    "TF_VAR_openweather_api_key_rotated_at",
     "TF_VAR_bart_api_key_rotated_at",
     "TF_VAR_five11_api_key_rotated_at",
     "TF_VAR_backstage_mcp_token_rotated_at",
