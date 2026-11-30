@@ -21,6 +21,14 @@ locals {
       value       = var.openweather_api_key
       description = "OpenWeather API key, read by the three MagicMirror sites (Secret mirror-openweather-key)."
     }
+    bart_api_key = {
+      value       = var.bart_api_key
+      description = "511.org transit token for mirror-concord (Secret mirror-bart-key, key BART_API_KEY)."
+    }
+    five11_api_key = {
+      value       = var.five11_api_key
+      description = "511.org transit token for mirror-dublin and mirror-sanjose (Secret mirror-511-key, key FIVE11_API_KEY)."
+    }
   }
 }
 
