@@ -121,6 +121,16 @@ locals {
       value       = var.discord_vpn_addresses
       description = "Address Mullvad assigned to the discord downloader device (Secret discord-vpn-key, key WIREGUARD_ADDRESSES)."
     }
+    # Plain values: the TF_VARs pushed to CI are base64 for transport only, and the Secret
+    # holds the decoded values (the live admin-user is 5 bytes).
+    grafana_admin_user = {
+      value       = var.grafana_admin_user
+      description = "Grafana bootstrap admin username (Secret grafana-admin-creds, key admin-user). Only read on Grafana's first boot."
+    }
+    grafana_admin_password = {
+      value       = var.grafana_admin_password
+      description = "Grafana bootstrap admin password (Secret grafana-admin-creds, key admin-password). Only read on Grafana's first boot."
+    }
   }
 }
 
