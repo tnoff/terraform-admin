@@ -38,7 +38,6 @@ locals {
     "TF_VAR_discord_bot_token_rotated_at",
     "TF_VAR_discord_management_token_rotated_at",
     "TF_VAR_cloudflare_api_token_rotated_at",
-    "TF_VAR_backstage_mcp_token_rotated_at",
     "TF_VAR_hathor_vpn_private_key_rotated_at",
     "TF_VAR_hathor_url_token_rotated_at",
     "TF_VAR_hathor_google_api_key_rotated_at",

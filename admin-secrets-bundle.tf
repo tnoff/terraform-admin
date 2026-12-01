@@ -50,12 +50,6 @@ locals {
     TF_VAR_discord_bot_token        = var.discord_bot_token
     TF_VAR_discord_management_token = var.discord_management_token
 
-    # Backstage externalAccess static token for the local MCP client -- pushed
-    # as of 2026-09-28, consumed for real by apps/'s
-    # module.backstage_mcp_token. See its description in
-    # variables.tf.
-    TF_VAR_backstage_mcp_token = var.backstage_mcp_token
-
     # hathor (docker-apps apps/hathor/): Mullvad device key + address for its
     # gluetun sidecar (and the server pool it picks from), the URL-path token that is the whole auth on its public
     # endpoint, its Google/Twitch API creds, and the yt-dlp cookies file (already
@@ -117,34 +111,6 @@ locals {
     TF_VAR_gitlab_ci_service_account_id  = var.gitlab_ci_service_account_id
     TF_VAR_ssh_public_key                = var.ssh_public_key
 
-    # tnoff-backstage App -- the portal's read credential for catalog discovery
-    # (Contents + Metadata read, nothing else). Needs to reach CI as well as
-    # .envrc, unlike the flux App above: apply:apps runs in GitHub Actions and is
-    # what materialises the Secret the pod mounts.
-    #
-    # The private key is the ONLY secret here. GitHub App API auth is
-    # appId + privateKey -> JWT -> installation token; no client secret is
-    # involved. Verified in @backstage/integration rather than assumed:
-    # SingleInstanceGithubCredentialsProvider sets
-    # `baseAuthConfig = {appId, privateKey}` and both createAppAuth call sites
-    # take exactly that, so a client secret would be read from config, carried
-    # through three layers, and never reach the auth strategy. There is no such
-    # tfvar -- generating a real one would mint a live OAuth credential with no
-    # consumer. app-config passes a literal placeholder for the key Backstage
-    # insists on parsing.
-    #
-    # No installation ID either, unlike tnoff-terraform and tnoff-flux.
-    # @backstage/integration never reads one: the App key alone mints
-    # installation tokens, and allowedInstallationOwners keys on the owner
-    # LOGIN. tnoff-ci is the same shape for the same reason.
-    TF_VAR_backstage_app_id              = var.backstage_app_id
-    TF_VAR_backstage_app_client_id       = var.backstage_app_client_id
-    TF_VAR_backstage_app_private_key_b64 = var.backstage_app_private_key_b64
-
-    # Stamped by the sha256 trigger in rotation-tracking.tf and annotated onto
-    # the backstage-github-app-credentials Secret.
-    TF_VAR_backstage_app_private_key_rotated_at = time_static.backstage_app_private_key_rotated_at.rfc3339
-
     # tnoff-flux App -- Flux's read credential for docker-apps, phase 7. In the local
     # .envrc for a workstation run of the bootstrap stack. In CI the same values are
     # Environment secrets and variables on bootstrap-plan / bootstrap-apply only
@@ -167,7 +133,6 @@ locals {
     TF_VAR_discord_bot_token_rotated_at             = time_static.discord_bot_token_rotated_at.rfc3339
     TF_VAR_discord_management_token_rotated_at      = time_static.discord_management_token_rotated_at.rfc3339
     TF_VAR_cloudflare_api_token_rotated_at          = time_static.cloudflare_api_token_rotated_at.rfc3339
-    TF_VAR_backstage_mcp_token_rotated_at           = time_static.backstage_mcp_token_rotated_at.rfc3339
     TF_VAR_hathor_vpn_private_key_rotated_at        = time_static.hathor_vpn_private_key_rotated_at.rfc3339
     TF_VAR_hathor_url_token_rotated_at              = time_static.hathor_url_token_rotated_at.rfc3339
     TF_VAR_hathor_google_api_key_rotated_at         = time_static.hathor_google_api_key_rotated_at.rfc3339

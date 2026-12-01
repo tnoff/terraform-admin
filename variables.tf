@@ -390,24 +390,24 @@ variable "flux_app_private_key_b64" {
 
 variable "backstage_app_id" {
   type        = number
-  description = "App ID of the tnoff-backstage GitHub App. Not a secret. From https://github.com/settings/apps/tnoff-backstage."
+  description = "App ID of the tnoff-backstage GitHub App. Not a secret. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the backstage Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
 }
 
 variable "backstage_app_client_id" {
   type        = string
-  description = "Client ID of the tnoff-backstage GitHub App (Iv23li... form). Not a secret, and shown on the App settings page without generating anything. Backstage requires the key to be PRESENT (readGithubIntegrationConfig uses getString, not getOptionalString) but never uses it: SingleInstanceGithubCredentialsProvider builds its auth config from appId + privateKey alone. Supplied so config parsing succeeds."
+  description = "Client ID of the tnoff-backstage GitHub App. Not a secret. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the backstage Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
 }
 
 variable "backstage_app_private_key_b64" {
   type        = string
   sensitive   = true
-  description = "Base64 of the tnoff-backstage App private key PEM, single line. Base64 for the same reason ci_app_private_key_b64 is: a multi-line PEM does not survive a shell round-trip cleanly. Produce with `base64 -w0 tnoff-backstage.*.private-key.pem`. Set in admin/terraform.tfvars (gitignored); apps/ base64decodes it into the Secret the pod mounts."
+  description = "Base64 of the tnoff-backstage App private key PEM, single line. Stored in Vault as the decoded PEM (backstage_app_private_key_pem). Written to the runtime secrets vault (runtime-secrets.tf) and synced into the backstage Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
 }
 
 variable "backstage_mcp_token" {
   type        = string
   sensitive   = true
-  description = "Static externalAccess token for Backstage's backend.auth, consumed by the backstage-mcp-server MCP client run locally against the bastion port-forward (backstage/svc/backstage:7007). The backend has dangerouslyDisableDefaultAuthPolicy set, which only waives the requirement that a request carry credentials -- a request that DOES present a bearer token still gets it verified, and with no externalAccess entry configured every such token was rejected with 401. Any sufficiently random string works; generate with `openssl rand -hex 24`. Consumed by apps/'s module.backstage_mcp_token, which creates the backstage-mcp-token Secret mounted as BACKSTAGE_MCP_TOKEN."
+  description = "Static externalAccess token for Backstage's backend.auth, used by the local backstage-mcp-server client. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the backstage Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
 }
 
 variable "ci_app_id" {
