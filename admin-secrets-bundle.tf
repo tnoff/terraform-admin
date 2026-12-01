@@ -55,13 +55,6 @@ locals {
     # secrets vault (runtime-secrets.tf).
     TF_VAR_hathor_url_token = var.hathor_url_token
 
-    # Grafana's bootstrap admin credential -- base64-wrapped defensively (see
-    # variables.tf; a short 'admin' username fails GitLab's >= 8 char check
-    # outright, and the password gets the same treatment on general
-    # principle). apps/'s kubernetes_secret_v1.grafana_admin decodes both.
-    TF_VAR_grafana_admin_user     = base64encode(var.grafana_admin_user)
-    TF_VAR_grafana_admin_password = base64encode(var.grafana_admin_password)
-
     # tnoff-ci GitHub App. The identity CI pushes with, replacing the admin
     # PAT that used to be here: assemble-changelog pushes straight to a
     # protected `main`, so
@@ -114,8 +107,6 @@ locals {
     TF_VAR_discord_bot_token_rotated_at           = time_static.discord_bot_token_rotated_at.rfc3339
     TF_VAR_discord_management_token_rotated_at    = time_static.discord_management_token_rotated_at.rfc3339
     TF_VAR_cloudflare_api_token_rotated_at        = time_static.cloudflare_api_token_rotated_at.rfc3339
-    TF_VAR_grafana_admin_user_rotated_at          = time_static.grafana_admin_user_rotated_at.rfc3339
-    TF_VAR_grafana_admin_password_rotated_at      = time_static.grafana_admin_password_rotated_at.rfc3339
     TF_VAR_gitlab_api_key_rotated_at              = time_static.gitlab_api_key_rotated_at.rfc3339
     TF_VAR_ssh_public_key_rotated_at              = time_static.ssh_public_key_rotated_at.rfc3339
     TF_VAR_ci_app_private_key_rotated_at          = time_static.ci_app_private_key_rotated_at.rfc3339

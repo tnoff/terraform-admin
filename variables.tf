@@ -253,13 +253,13 @@ variable "eastbay_flask_secret_key" {
 # docs/projects/sealed-secrets-terraform-admin-migration.md.
 
 variable "grafana_admin_user" {
-  description = "Grafana's bootstrap admin username, base64-encoded (GitLab's masked-variable check requires >= 8 chars; the conventional 'admin' is only 5). Consumed by apps/'s kubernetes_secret_v1.grafana_admin, which base64decode()s it -- previously hand-sealed as grafana-admin's admin-user (docker-apps). Also read by monitoring/grafana-sa-bootstrap's Job to authenticate to Grafana's own REST API when minting service-account tokens -- see the Deployment/Job comments for why a rotation here doesn't propagate on its own."
+  description = "Grafana's bootstrap admin username, base64-encoded (GitLab's masked-variable check requires >= 8 chars; the conventional 'admin' is only 5). Consumed by apps/'s kubernetes_secret_v1.grafana_admin, which base64decode()s it -- previously hand-sealed as grafana-admin's admin-user (docker-apps). Also read by monitoring/grafana-sa-bootstrap's Job to authenticate to Grafana's own REST API when minting service-account tokens -- see the Deployment/Job comments for why a rotation here doesn't propagate on its own. Written to the runtime secrets vault (runtime-secrets.tf) and synced into grafana-admin-creds by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341). Enter it plain."
   type        = string
   sensitive   = true
 }
 
 variable "grafana_admin_password" {
-  description = "Grafana's bootstrap admin password, base64-encoded (defensive -- GitLab's masked-variable check has already rejected two other values in this project for containing characters outside its charset; encoding sidesteps the question for whatever the operator picks). Consumed by apps/'s kubernetes_secret_v1.grafana_admin, which base64decode()s it -- previously hand-sealed as grafana-admin's admin-password (docker-apps). Also read by monitoring/grafana-sa-bootstrap's Job. Changing this value does NOT change Grafana's actual live admin password -- see the variable block comment above."
+  description = "Grafana's bootstrap admin password, base64-encoded (defensive -- GitLab's masked-variable check has already rejected two other values in this project for containing characters outside its charset; encoding sidesteps the question for whatever the operator picks). Consumed by apps/'s kubernetes_secret_v1.grafana_admin, which base64decode()s it -- previously hand-sealed as grafana-admin's admin-password (docker-apps). Also read by monitoring/grafana-sa-bootstrap's Job. Changing this value does NOT change Grafana's actual live admin password -- see the variable block comment above. Written to the runtime secrets vault (runtime-secrets.tf) and synced into grafana-admin-creds by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341). Enter it plain."
   type        = string
   sensitive   = true
 }
