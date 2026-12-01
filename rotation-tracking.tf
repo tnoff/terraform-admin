@@ -260,36 +260,6 @@ resource "time_static" "flux_app_private_key_rotated_at" {
   }
 }
 
-# tnoff-backstage GitHub App private key. Same operator-rotated shape as the two
-# Apps above, and tracked for the reason the tnoff-flux comment gives: a
-# credential with no expiry is exactly the case where an AGE report is the only
-# thing that will ever prompt a rotation.
-#
-# One value, not two. An earlier draft combined this with a client secret; there
-# is no client secret, because GitHub App API auth never uses one -- see the
-# comment on the bundle entry in ci-vars.tf.
-resource "terraform_data" "backstage_app_private_key_version" {
-  triggers_replace = [sha256(var.backstage_app_private_key_b64)]
-}
-resource "time_static" "backstage_app_private_key_rotated_at" {
-  triggers = {
-    version = terraform_data.backstage_app_private_key_version.id
-  }
-}
-
-# Backstage externalAccess static token for the local MCP client -- reaches
-# the cluster via apps/'s module.backstage_mcp_token. New as of
-# 2026-09-28, so its first apply stamps "today" same as any brand-new tfvar
-# (see Caveat #2 above).
-resource "terraform_data" "backstage_mcp_token_version" {
-  triggers_replace = [sha256(var.backstage_mcp_token)]
-}
-resource "time_static" "backstage_mcp_token_rotated_at" {
-  triggers = {
-    version = terraform_data.backstage_mcp_token_version.id
-  }
-}
-
 # tnoff-terraform GitHub App private key. Operator-rotated like the other App
 # keys above; it is the credential infra/ manages GitHub with, and the one
 # input in this family that had no stamp, so it never reached the age report.
