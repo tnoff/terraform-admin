@@ -81,8 +81,7 @@ resource "time_static" "cloudflare_api_token_rotated_at" {
   }
 }
 
-# discord's Spotify/YouTube search creds + VPN tunnel key, and eastbay's
-# website secrets -- new as of 2026-09-21, so their first apply each stamps
+# discord's Spotify/YouTube search creds + VPN tunnel key -- new as of 2026-09-21, so their first apply each stamps
 # "today" same as any brand-new tfvar (see Caveat #2 above). See
 # docs/projects/sealed-secrets-terraform-admin-migration.md.
 resource "terraform_data" "discord_spotify_client_id_version" {
@@ -118,51 +117,6 @@ resource "terraform_data" "discord_vpn_private_key_version" {
 resource "time_static" "discord_vpn_private_key_rotated_at" {
   triggers = {
     version = terraform_data.discord_vpn_private_key_version.id
-  }
-}
-
-resource "terraform_data" "eastbay_contact_email_version" {
-  triggers_replace = [sha256(var.eastbay_contact_email)]
-}
-resource "time_static" "eastbay_contact_email_rotated_at" {
-  triggers = {
-    version = terraform_data.eastbay_contact_email_version.id
-  }
-}
-
-resource "terraform_data" "eastbay_contact_number_version" {
-  triggers_replace = [sha256(var.eastbay_contact_number)]
-}
-resource "time_static" "eastbay_contact_number_rotated_at" {
-  triggers = {
-    version = terraform_data.eastbay_contact_number_version.id
-  }
-}
-
-resource "terraform_data" "eastbay_email_host_user_version" {
-  triggers_replace = [sha256(var.eastbay_email_host_user)]
-}
-resource "time_static" "eastbay_email_host_user_rotated_at" {
-  triggers = {
-    version = terraform_data.eastbay_email_host_user_version.id
-  }
-}
-
-resource "terraform_data" "eastbay_email_host_password_version" {
-  triggers_replace = [sha256(var.eastbay_email_host_password)]
-}
-resource "time_static" "eastbay_email_host_password_rotated_at" {
-  triggers = {
-    version = terraform_data.eastbay_email_host_password_version.id
-  }
-}
-
-resource "terraform_data" "eastbay_flask_secret_key_version" {
-  triggers_replace = [sha256(var.eastbay_flask_secret_key)]
-}
-resource "time_static" "eastbay_flask_secret_key_rotated_at" {
-  triggers = {
-    version = terraform_data.eastbay_flask_secret_key_version.id
   }
 }
 
