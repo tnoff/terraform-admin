@@ -67,6 +67,40 @@ locals {
       value       = var.backstage_mcp_token
       description = "Backstage externalAccess static token (Secret backstage-mcp-token, key MCP_TOKEN)."
     }
+    hathor_vpn_private_key = {
+      value       = var.hathor_vpn_private_key
+      description = "hathor Mullvad WireGuard private key (Secret hathor-vpn-key, key WIREGUARD_PRIVATE_KEY)."
+    }
+    hathor_vpn_addresses = {
+      value       = var.hathor_vpn_addresses
+      description = "Address Mullvad assigned to the hathor device (Secret hathor-vpn-key, key WIREGUARD_ADDRESSES)."
+    }
+    hathor_vpn_server_hostnames = {
+      value       = var.hathor_vpn_server_hostnames
+      description = "Mullvad server pool gluetun picks from (Secret hathor-vpn-key, key SERVER_HOSTNAMES)."
+    }
+    hathor_url_token = {
+      value       = var.hathor_url_token
+      description = "hathor URL token (Secret hathor-url-token, key TOKEN). Dual-use: infra reads the same input, so it also stays pushed to GitHub."
+    }
+    hathor_google_api_key = {
+      value       = var.hathor_google_api_key
+      description = "hathor Google API key (Secret hathor-api-keys, key GOOGLE_API_KEY)."
+    }
+    hathor_twitch_client_id = {
+      value       = var.hathor_twitch_client_id
+      description = "hathor Twitch client id (Secret hathor-api-keys, key TWITCH_CLIENT_ID)."
+    }
+    hathor_twitch_client_secret = {
+      value       = var.hathor_twitch_client_secret
+      description = "hathor Twitch client secret (Secret hathor-api-keys, key TWITCH_CLIENT_SECRET)."
+    }
+    # Named _txt, not after the TF_VAR: the variable is base64 for CI transport only, and the
+    # Secret (and so this value) holds the decoded cookies file.
+    hathor_youtube_cookies_txt = {
+      value       = base64decode(var.hathor_youtube_cookies_b64)
+      description = "yt-dlp YouTube cookies, Netscape format (Secret hathor-youtube-cookies, key youtube-cookies.txt)."
+    }
   }
 }
 
