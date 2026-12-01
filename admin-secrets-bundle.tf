@@ -55,16 +55,6 @@ locals {
     # secrets vault (runtime-secrets.tf).
     TF_VAR_hathor_url_token = var.hathor_url_token
 
-    # discord's Spotify/YouTube search creds + VPN key -- pushed as of
-    # 2026-09-21, consumed for real by apps/'s
-    # module.discord_search_creds/discord_vpn_key.
-    # See their descriptions in variables.tf.
-    TF_VAR_discord_spotify_client_id     = var.discord_spotify_client_id
-    TF_VAR_discord_spotify_client_secret = var.discord_spotify_client_secret
-    TF_VAR_discord_youtube_api_key       = var.discord_youtube_api_key
-    TF_VAR_discord_vpn_private_key       = var.discord_vpn_private_key
-    TF_VAR_discord_vpn_addresses         = var.discord_vpn_addresses
-
     # Grafana's bootstrap admin credential -- base64-wrapped defensively (see
     # variables.tf; a short 'admin' username fails GitLab's >= 8 char check
     # outright, and the password gets the same treatment on general
@@ -121,21 +111,17 @@ locals {
     # underlying tfvar value's sha256 changes, and pinned otherwise.
     # The apps/ stack reads these and writes the
     # `layer-1-rotation-ledger` ConfigMap from them.
-    TF_VAR_discord_bot_token_rotated_at             = time_static.discord_bot_token_rotated_at.rfc3339
-    TF_VAR_discord_management_token_rotated_at      = time_static.discord_management_token_rotated_at.rfc3339
-    TF_VAR_cloudflare_api_token_rotated_at          = time_static.cloudflare_api_token_rotated_at.rfc3339
-    TF_VAR_discord_spotify_client_id_rotated_at     = time_static.discord_spotify_client_id_rotated_at.rfc3339
-    TF_VAR_discord_spotify_client_secret_rotated_at = time_static.discord_spotify_client_secret_rotated_at.rfc3339
-    TF_VAR_discord_youtube_api_key_rotated_at       = time_static.discord_youtube_api_key_rotated_at.rfc3339
-    TF_VAR_discord_vpn_private_key_rotated_at       = time_static.discord_vpn_private_key_rotated_at.rfc3339
-    TF_VAR_grafana_admin_user_rotated_at            = time_static.grafana_admin_user_rotated_at.rfc3339
-    TF_VAR_grafana_admin_password_rotated_at        = time_static.grafana_admin_password_rotated_at.rfc3339
-    TF_VAR_gitlab_api_key_rotated_at                = time_static.gitlab_api_key_rotated_at.rfc3339
-    TF_VAR_ssh_public_key_rotated_at                = time_static.ssh_public_key_rotated_at.rfc3339
-    TF_VAR_ci_app_private_key_rotated_at            = time_static.ci_app_private_key_rotated_at.rfc3339
-    TF_VAR_changelog_app_private_key_rotated_at     = time_static.changelog_app_private_key_rotated_at.rfc3339
-    TF_VAR_terraform_app_private_key_rotated_at     = time_static.terraform_app_private_key_rotated_at.rfc3339
-    TF_VAR_oidc_exchange_client_secret_rotated_at   = time_static.oidc_exchange_client_secret_rotated_at.rfc3339
+    TF_VAR_discord_bot_token_rotated_at           = time_static.discord_bot_token_rotated_at.rfc3339
+    TF_VAR_discord_management_token_rotated_at    = time_static.discord_management_token_rotated_at.rfc3339
+    TF_VAR_cloudflare_api_token_rotated_at        = time_static.cloudflare_api_token_rotated_at.rfc3339
+    TF_VAR_grafana_admin_user_rotated_at          = time_static.grafana_admin_user_rotated_at.rfc3339
+    TF_VAR_grafana_admin_password_rotated_at      = time_static.grafana_admin_password_rotated_at.rfc3339
+    TF_VAR_gitlab_api_key_rotated_at              = time_static.gitlab_api_key_rotated_at.rfc3339
+    TF_VAR_ssh_public_key_rotated_at              = time_static.ssh_public_key_rotated_at.rfc3339
+    TF_VAR_ci_app_private_key_rotated_at          = time_static.ci_app_private_key_rotated_at.rfc3339
+    TF_VAR_changelog_app_private_key_rotated_at   = time_static.changelog_app_private_key_rotated_at.rfc3339
+    TF_VAR_terraform_app_private_key_rotated_at   = time_static.terraform_app_private_key_rotated_at.rfc3339
+    TF_VAR_oidc_exchange_client_secret_rotated_at = time_static.oidc_exchange_client_secret_rotated_at.rfc3339
 
   }
 }
