@@ -131,6 +131,12 @@ locals {
       value       = var.grafana_admin_password
       description = "Grafana bootstrap admin password (Secret grafana-admin-creds, key admin-password). Only read on Grafana's first boot."
     }
+    # Dual-use: terraform/dns uses the same token as its provider credential, so the GitHub
+    # copy stays. This is a second destination for the same input, not a move.
+    cloudflare_api_token = {
+      value       = var.cloudflare_api_token
+      description = "Cloudflare API token for cert-manager DNS01 (Secret cloudflare-api-key, key api-key). Same token as terraform/dns."
+    }
   }
 }
 
