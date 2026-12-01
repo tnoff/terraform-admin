@@ -265,49 +265,49 @@ variable "grafana_admin_password" {
 }
 
 variable "hathor_vpn_private_key" {
-  description = "WireGuard private key for the Mullvad tunnel hathor's sync CronJob runs through its gluetun sidecar. Mint a NEW Mullvad device for it (mullvad.net/en/account/wireguard-config) and never reuse discord_vpn_private_key: two peers sharing one key knock each other offline. Self-generated, not vendor-issued -- Mullvad only ever receives the public half. Consumed by apps/'s module.hathor_vpn_key."
+  description = "WireGuard private key for the Mullvad tunnel hathor's sync CronJob runs through its gluetun sidecar. Mint a NEW Mullvad device for it (mullvad.net/en/account/wireguard-config) and never reuse discord_vpn_private_key: two peers sharing one key knock each other offline. Self-generated, not vendor-issued -- Mullvad only ever receives the public half. Consumed by apps/'s module.hathor_vpn_key. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the hathor Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "hathor_vpn_addresses" {
-  description = "WireGuard Address (CIDR, e.g. 10.x.x.x/32) Mullvad assigned to the hathor device, from the same downloaded config as hathor_vpn_private_key. It is tied to that device, so rotating the key means replacing this too. An identifier rather than a secret, kept sensitive with the rest of the VPN inputs. Consumed by apps/'s module.hathor_vpn_key as WIREGUARD_ADDRESSES."
+  description = "WireGuard Address (CIDR, e.g. 10.x.x.x/32) Mullvad assigned to the hathor device, from the same downloaded config as hathor_vpn_private_key. It is tied to that device, so rotating the key means replacing this too. An identifier rather than a secret, kept sensitive with the rest of the VPN inputs. Consumed by apps/'s module.hathor_vpn_key as WIREGUARD_ADDRESSES. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the hathor Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "hathor_vpn_server_hostnames" {
-  description = "Comma-separated Mullvad WireGuard server hostnames gluetun picks ONE from for the life of the hathor sync pod (gluetun's SERVER_HOSTNAMES). Names must exist in the gluetun image's server list: Mullvad renumbers servers and gluetun only logs a warning for names it does not know, silently shrinking the pool. Kept out of the manifest in docker-apps. Consumed by apps/'s module.hathor_vpn_key as SERVER_HOSTNAMES, so it rides on hathor_vpn_private_key's rotation stamp."
+  description = "Comma-separated Mullvad WireGuard server hostnames gluetun picks ONE from for the life of the hathor sync pod (gluetun's SERVER_HOSTNAMES). Names must exist in the gluetun image's server list: Mullvad renumbers servers and gluetun only logs a warning for names it does not know, silently shrinking the pool. Kept out of the manifest in docker-apps. Consumed by apps/'s module.hathor_vpn_key as SERVER_HOSTNAMES, so it rides on hathor_vpn_private_key's rotation stamp. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the hathor Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "hathor_url_token" {
-  description = "Long random URL-path token the hathor nginx server requires in /hathor/<token>/..., which is the only authentication on that public endpoint. Generate one with `openssl rand -hex 32`. It appears in ingress and nginx access logs, so treat a leak as rotating this one value. Consumed by apps/'s module.hathor_url_token."
+  description = "Long random URL-path token the hathor nginx server requires in /hathor/<token>/..., which is the only authentication on that public endpoint. Generate one with `openssl rand -hex 32`. It appears in ingress and nginx access logs, so treat a leak as rotating this one value. Consumed by apps/'s module.hathor_url_token. Written to the runtime secrets vault (runtime-secrets.tf) and synced into hathor-url-token by External Secrets Operator. Still pushed to terraform's CI because infra reads it (the HATHOR_TOKEN repo secret)."
   type        = string
   sensitive   = true
 }
 
 variable "hathor_google_api_key" {
-  description = "Google API key hathor uses for the YouTube Data API v3 (console.cloud.google.com, API key credential). Consumed by apps/'s module.hathor_api_keys as GOOGLE_API_KEY."
+  description = "Google API key hathor uses for the YouTube Data API v3 (console.cloud.google.com, API key credential). Consumed by apps/'s module.hathor_api_keys as GOOGLE_API_KEY. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the hathor Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "hathor_twitch_client_id" {
-  description = "Twitch application client ID hathor uses for the Helix API (dev.twitch.tv/console). A public identifier, paired with hathor_twitch_client_secret. Consumed by apps/'s module.hathor_api_keys as TWITCH_CLIENT_ID."
+  description = "Twitch application client ID hathor uses for the Helix API (dev.twitch.tv/console). A public identifier, paired with hathor_twitch_client_secret. Consumed by apps/'s module.hathor_api_keys as TWITCH_CLIENT_ID. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the hathor Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "hathor_twitch_client_secret" {
-  description = "Twitch application client secret, paired with hathor_twitch_client_id. Consumed by apps/'s module.hathor_api_keys as TWITCH_CLIENT_SECRET."
+  description = "Twitch application client secret, paired with hathor_twitch_client_id. Consumed by apps/'s module.hathor_api_keys as TWITCH_CLIENT_SECRET. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the hathor Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "hathor_youtube_cookies_b64" {
-  description = "Base64, as ONE line (`base64 -w0 cookies.txt`), of the Netscape-format YouTube cookies.txt yt-dlp reads. A cookies file is multi-line and multi-line env vars are flaky across shells, so it travels base64-encoded and apps/'s module.hathor_youtube_cookies base64decode()s it back; the hathor pod mounts it as a FILE. Cookies expire, so expect to replace this one regularly."
+  description = "Base64, as ONE line (`base64 -w0 cookies.txt`), of the Netscape-format YouTube cookies.txt yt-dlp reads. A cookies file is multi-line and multi-line env vars are flaky across shells, so it travels base64-encoded and apps/'s module.hathor_youtube_cookies base64decode()s it back; the hathor pod mounts it as a FILE. Cookies expire, so expect to replace this one regularly. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the hathor Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
