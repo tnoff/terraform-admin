@@ -44,19 +44,10 @@ locals {
     TF_VAR_discord_bot_token        = var.discord_bot_token
     TF_VAR_discord_management_token = var.discord_management_token
 
-    # hathor (docker-apps apps/hathor/): Mullvad device key + address for its
-    # gluetun sidecar (and the server pool it picks from), the URL-path token that is the whole auth on its public
-    # endpoint, its Google/Twitch API creds, and the yt-dlp cookies file (already
-    # base64, one line). Consumed by apps/'s module.hathor_*. See
-    # their descriptions in variables.tf.
-    TF_VAR_hathor_vpn_private_key      = var.hathor_vpn_private_key
-    TF_VAR_hathor_vpn_addresses        = var.hathor_vpn_addresses
-    TF_VAR_hathor_vpn_server_hostnames = var.hathor_vpn_server_hostnames
-    TF_VAR_hathor_url_token            = var.hathor_url_token
-    TF_VAR_hathor_google_api_key       = var.hathor_google_api_key
-    TF_VAR_hathor_twitch_client_id     = var.hathor_twitch_client_id
-    TF_VAR_hathor_twitch_client_secret = var.hathor_twitch_client_secret
-    TF_VAR_hathor_youtube_cookies_b64  = var.hathor_youtube_cookies_b64
+    # hathor_url_token is the only hathor value still pushed: infra reads it (the
+    # HATHOR_TOKEN repo secret). The rest reach the cluster through the runtime
+    # secrets vault (runtime-secrets.tf).
+    TF_VAR_hathor_url_token = var.hathor_url_token
 
     # discord's Spotify/YouTube search creds + VPN key -- pushed as of
     # 2026-09-21, consumed for real by apps/'s
@@ -110,11 +101,6 @@ locals {
     TF_VAR_discord_bot_token_rotated_at             = time_static.discord_bot_token_rotated_at.rfc3339
     TF_VAR_discord_management_token_rotated_at      = time_static.discord_management_token_rotated_at.rfc3339
     TF_VAR_cloudflare_api_token_rotated_at          = time_static.cloudflare_api_token_rotated_at.rfc3339
-    TF_VAR_hathor_vpn_private_key_rotated_at        = time_static.hathor_vpn_private_key_rotated_at.rfc3339
-    TF_VAR_hathor_url_token_rotated_at              = time_static.hathor_url_token_rotated_at.rfc3339
-    TF_VAR_hathor_google_api_key_rotated_at         = time_static.hathor_google_api_key_rotated_at.rfc3339
-    TF_VAR_hathor_twitch_client_secret_rotated_at   = time_static.hathor_twitch_client_secret_rotated_at.rfc3339
-    TF_VAR_hathor_youtube_cookies_rotated_at        = time_static.hathor_youtube_cookies_rotated_at.rfc3339
     TF_VAR_discord_spotify_client_id_rotated_at     = time_static.discord_spotify_client_id_rotated_at.rfc3339
     TF_VAR_discord_spotify_client_secret_rotated_at = time_static.discord_spotify_client_secret_rotated_at.rfc3339
     TF_VAR_discord_youtube_api_key_rotated_at       = time_static.discord_youtube_api_key_rotated_at.rfc3339
