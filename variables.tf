@@ -210,31 +210,31 @@ variable "discord_vpn_private_key" {
 }
 
 variable "eastbay_contact_email" {
-  description = "Contact email address shown on the EastbayMassageAndLymph website. Not secret in the confidentiality sense (it's public-facing business info), sealed alongside the site's real secrets historically -- kept sensitive here for consistency with the rest of website-secrets, not because it needs protecting. Enter it plain -- ci-vars.tf base64-encodes it before pushing to CI (GitLab's masked-variable check rejects any value containing '@', which every email address has) and apps/'s module.eastbay_website_creds base64decode()s it back for the Secret."
+  description = "Contact email shown on the EastbayMassageAndLymph website (public-facing, not secret). Enter it plain. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the eastbay-website-creds Secret by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "eastbay_contact_number" {
-  description = "Contact phone number shown on the EastbayMassageAndLymph website. Same non-secret-but-bundled reasoning as eastbay_contact_email. Enter it plain -- ci-vars.tf base64-encodes it before pushing to CI (a formatted phone number routinely fails GitLab's masked-variable charset check) and apps/'s module.eastbay_website_creds base64decode()s it back."
+  description = "Contact phone number shown on the EastbayMassageAndLymph website (public-facing, not secret). Enter it plain. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the eastbay-website-creds Secret by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "eastbay_email_host_user" {
-  description = "SMTP username the EastbayMassageAndLymph website authenticates with to send contact-form email. Consumed by apps/'s module.eastbay_website_creds."
+  description = "SMTP username the EastbayMassageAndLymph website authenticates with. Enter it plain. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the eastbay-website-creds Secret by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "eastbay_email_host_password" {
-  description = "SMTP password/app-password paired with eastbay_email_host_user. Consumed by apps/'s module.eastbay_website_creds."
+  description = "SMTP password paired with eastbay_email_host_user. Enter it plain. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the eastbay-website-creds Secret by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "eastbay_flask_secret_key" {
-  description = "Flask session-signing secret for the EastbayMassageAndLymph website. Self-generated (e.g. python -c 'import secrets; print(secrets.token_hex(32))'), not vendor-issued -- there's no external dashboard value, just a random value the operator picks. Consumed by apps/'s module.eastbay_website_creds."
+  description = "Flask session-signing secret for the EastbayMassageAndLymph website. Enter it plain. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the eastbay-website-creds Secret by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }

@@ -64,29 +64,15 @@ locals {
     TF_VAR_hathor_twitch_client_secret = var.hathor_twitch_client_secret
     TF_VAR_hathor_youtube_cookies_b64  = var.hathor_youtube_cookies_b64
 
-    # discord's Spotify/YouTube search creds + VPN key, and eastbay's website
-    # secrets -- pushed as of 2026-09-21, consumed for real by apps/'s
-    # module.discord_search_creds/discord_vpn_key/eastbay_website_creds.
+    # discord's Spotify/YouTube search creds + VPN key -- pushed as of
+    # 2026-09-21, consumed for real by apps/'s
+    # module.discord_search_creds/discord_vpn_key.
     # See their descriptions in variables.tf.
     TF_VAR_discord_spotify_client_id     = var.discord_spotify_client_id
     TF_VAR_discord_spotify_client_secret = var.discord_spotify_client_secret
     TF_VAR_discord_youtube_api_key       = var.discord_youtube_api_key
     TF_VAR_discord_vpn_private_key       = var.discord_vpn_private_key
     TF_VAR_discord_vpn_addresses         = var.discord_vpn_addresses
-    # base64-wrapped, not left plain like every other TF_VAR_ here: neither
-    # value fits GitLab's masked-variable charset (an email always has '@';
-    # a formatted phone number routinely carries punctuation the charset
-    # rejects), and unmasking a value just to satisfy that check means any
-    # stray echo of it -- a plan, an error, a debug step -- sits in CI job
-    # log history indefinitely, rotation or not. base64 keeps it masked
-    # (output is pure Base64-alphabet, safely >= 8 chars for any realistic
-    # email/phone number) instead of giving that up. terraform/apps'
-    # module.eastbay_website_creds base64decode()s it back.
-    TF_VAR_eastbay_contact_email       = base64encode(var.eastbay_contact_email)
-    TF_VAR_eastbay_contact_number      = base64encode(var.eastbay_contact_number)
-    TF_VAR_eastbay_email_host_user     = var.eastbay_email_host_user
-    TF_VAR_eastbay_email_host_password = var.eastbay_email_host_password
-    TF_VAR_eastbay_flask_secret_key    = var.eastbay_flask_secret_key
 
     # Grafana's bootstrap admin credential -- base64-wrapped defensively (see
     # variables.tf; a short 'admin' username fails GitLab's >= 8 char check
@@ -168,11 +154,6 @@ locals {
     TF_VAR_discord_spotify_client_secret_rotated_at = time_static.discord_spotify_client_secret_rotated_at.rfc3339
     TF_VAR_discord_youtube_api_key_rotated_at       = time_static.discord_youtube_api_key_rotated_at.rfc3339
     TF_VAR_discord_vpn_private_key_rotated_at       = time_static.discord_vpn_private_key_rotated_at.rfc3339
-    TF_VAR_eastbay_contact_email_rotated_at         = time_static.eastbay_contact_email_rotated_at.rfc3339
-    TF_VAR_eastbay_contact_number_rotated_at        = time_static.eastbay_contact_number_rotated_at.rfc3339
-    TF_VAR_eastbay_email_host_user_rotated_at       = time_static.eastbay_email_host_user_rotated_at.rfc3339
-    TF_VAR_eastbay_email_host_password_rotated_at   = time_static.eastbay_email_host_password_rotated_at.rfc3339
-    TF_VAR_eastbay_flask_secret_key_rotated_at      = time_static.eastbay_flask_secret_key_rotated_at.rfc3339
     TF_VAR_grafana_admin_user_rotated_at            = time_static.grafana_admin_user_rotated_at.rfc3339
     TF_VAR_grafana_admin_password_rotated_at        = time_static.grafana_admin_password_rotated_at.rfc3339
     TF_VAR_gitlab_api_key_rotated_at                = time_static.gitlab_api_key_rotated_at.rfc3339
