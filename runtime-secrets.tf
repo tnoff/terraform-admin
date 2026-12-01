@@ -29,6 +29,26 @@ locals {
       value       = var.five11_api_key
       description = "511.org transit token for mirror-dublin and mirror-sanjose (Secret mirror-511-key, key FIVE11_API_KEY)."
     }
+    eastbay_contact_email = {
+      value       = var.eastbay_contact_email
+      description = "Eastbay website setting CONTACT_EMAIL (Secret eastbay-website-creds)."
+    }
+    eastbay_contact_number = {
+      value       = var.eastbay_contact_number
+      description = "Eastbay website setting CONTACT_NUMBER (Secret eastbay-website-creds)."
+    }
+    eastbay_email_host_user = {
+      value       = var.eastbay_email_host_user
+      description = "Eastbay website setting EMAIL_HOST_USER (Secret eastbay-website-creds)."
+    }
+    eastbay_email_host_password = {
+      value       = var.eastbay_email_host_password
+      description = "Eastbay website setting EMAIL_HOST_PASSWORD (Secret eastbay-website-creds)."
+    }
+    eastbay_flask_secret_key = {
+      value       = var.eastbay_flask_secret_key
+      description = "Eastbay website setting FLASK_SECRET_KEY (Secret eastbay-website-creds)."
+    }
   }
 }
 
