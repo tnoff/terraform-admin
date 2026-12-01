@@ -180,31 +180,31 @@ variable "five11_api_key" {
 # ==============================================================================
 
 variable "discord_spotify_client_id" {
-  description = "Spotify application client ID, used by discord's search tier (and the bot/broker/downloader, which mirror its secret set) to resolve Spotify track/playlist URLs. Register an app at developer.spotify.com/dashboard. Consumed by apps/'s module.discord_search_creds."
+  description = "Spotify application client ID, used by discord's search tier (and the bot/broker/downloader, which mirror its secret set) to resolve Spotify track/playlist URLs. Register an app at developer.spotify.com/dashboard. Consumed by apps/'s module.discord_search_creds. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the discord Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "discord_spotify_client_secret" {
-  description = "Spotify application client secret, paired with discord_spotify_client_id. Consumed by apps/'s module.discord_search_creds."
+  description = "Spotify application client secret, paired with discord_spotify_client_id. Consumed by apps/'s module.discord_search_creds. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the discord Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "discord_youtube_api_key" {
-  description = "YouTube Data API key, used by discord's search tier (and the bot/broker/downloader) to resolve YouTube URLs and run searches. From console.cloud.google.com (YouTube Data API v3, API key credential). Consumed by apps/'s module.discord_search_creds."
+  description = "YouTube Data API key, used by discord's search tier (and the bot/broker/downloader) to resolve YouTube URLs and run searches. From console.cloud.google.com (YouTube Data API v3, API key credential). Consumed by apps/'s module.discord_search_creds. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the discord Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "discord_vpn_addresses" {
-  description = "WireGuard Address (CIDR, e.g. 10.x.x.x/32) Mullvad assigned to the discord downloader device, from the same registration as discord_vpn_private_key. It is tied to that device, so rotating the key means replacing this too. An identifier rather than a secret, kept sensitive with the rest of the VPN inputs. Consumed by apps/'s module.discord_vpn_key as WIREGUARD_ADDRESSES, which the gluetun sidecar reads through envFrom."
+  description = "WireGuard Address (CIDR, e.g. 10.x.x.x/32) Mullvad assigned to the discord downloader device, from the same registration as discord_vpn_private_key. It is tied to that device, so rotating the key means replacing this too. An identifier rather than a secret, kept sensitive with the rest of the VPN inputs. Consumed by apps/'s module.discord_vpn_key as WIREGUARD_ADDRESSES, which the gluetun sidecar reads through envFrom. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the discord Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
 
 variable "discord_vpn_private_key" {
-  description = "WireGuard private key for the Mullvad VPN tunnel the downloader's gluetun sidecar runs its per-download SOCKS5 exits through (docs corpus project_discord_vpn_exit_attribution). Self-generated, not vendor-issued -- Mullvad only ever receives the public half when the device is registered. Consumed by apps/'s module.discord_vpn_key."
+  description = "WireGuard private key for the Mullvad VPN tunnel the downloader's gluetun sidecar runs its per-download SOCKS5 exits through (docs corpus project_discord_vpn_exit_attribution). Self-generated, not vendor-issued -- Mullvad only ever receives the public half when the device is registered. Consumed by apps/'s module.discord_vpn_key. Written to the runtime secrets vault (runtime-secrets.tf) and synced into the discord Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
   type        = string
   sensitive   = true
 }
