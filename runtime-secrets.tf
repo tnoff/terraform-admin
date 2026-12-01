@@ -49,6 +49,24 @@ locals {
       value       = var.eastbay_flask_secret_key
       description = "Eastbay website setting FLASK_SECRET_KEY (Secret eastbay-website-creds)."
     }
+    backstage_app_id = {
+      value       = tostring(var.backstage_app_id)
+      description = "Backstage GitHub App id (Secret backstage-github-app-credentials, key GITHUB_APP_ID)."
+    }
+    backstage_app_client_id = {
+      value       = var.backstage_app_client_id
+      description = "Backstage GitHub App client id (Secret backstage-github-app-credentials, key GITHUB_APP_CLIENT_ID)."
+    }
+    # Named _pem, not after the TF_VAR: the variable is base64 for CI transport only,
+    # and the Secret (and so this value) holds the decoded PEM.
+    backstage_app_private_key_pem = {
+      value       = base64decode(var.backstage_app_private_key_b64)
+      description = "Backstage GitHub App private key, PEM (Secret backstage-github-app-credentials, key private-key.pem)."
+    }
+    backstage_mcp_token = {
+      value       = var.backstage_mcp_token
+      description = "Backstage externalAccess static token (Secret backstage-mcp-token, key MCP_TOKEN)."
+    }
   }
 }
 
