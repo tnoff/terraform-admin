@@ -101,6 +101,26 @@ locals {
       value       = base64decode(var.hathor_youtube_cookies_b64)
       description = "yt-dlp YouTube cookies, Netscape format (Secret hathor-youtube-cookies, key youtube-cookies.txt)."
     }
+    discord_spotify_client_id = {
+      value       = var.discord_spotify_client_id
+      description = "Spotify client id for the discord bot search provider (Secret discord-search-creds, key SPOTIFY_CLIENT_ID)."
+    }
+    discord_spotify_client_secret = {
+      value       = var.discord_spotify_client_secret
+      description = "Spotify client secret (Secret discord-search-creds, key SPOTIFY_CLIENT_SECRET)."
+    }
+    discord_youtube_api_key = {
+      value       = var.discord_youtube_api_key
+      description = "YouTube Data API key for the discord bot (Secret discord-search-creds, key YOUTUBE_API_KEY)."
+    }
+    discord_vpn_private_key = {
+      value       = var.discord_vpn_private_key
+      description = "Mullvad WireGuard private key for the discord downloader gluetun sidecar (Secret discord-vpn-key, key WIREGUARD_PRIVATE_KEY)."
+    }
+    discord_vpn_addresses = {
+      value       = var.discord_vpn_addresses
+      description = "Address Mullvad assigned to the discord downloader device (Secret discord-vpn-key, key WIREGUARD_ADDRESSES)."
+    }
   }
 }
 
