@@ -37,7 +37,6 @@ locals {
     "TF_VAR_changelog_app_client_id",
     "TF_VAR_discord_bot_token_rotated_at",
     "TF_VAR_discord_management_token_rotated_at",
-    "TF_VAR_cloudflare_api_token_rotated_at",
     "TF_VAR_gitlab_api_key_rotated_at",
     "TF_VAR_ssh_public_key_rotated_at",
     "TF_VAR_ci_app_private_key_rotated_at",
