@@ -69,18 +69,6 @@ resource "time_static" "discord_management_token_rotated_at" {
   }
 }
 
-# Cloudflare API token, used by terraform/dns's provider and (via apps/) the
-# cloudflare-api-key Secret cert-manager's DNS01 solver reads. One token since
-# terraform-admin#137; the Secret carries the stamp as an annotation.
-resource "terraform_data" "cloudflare_api_token_version" {
-  triggers_replace = [sha256(var.cloudflare_api_token)]
-}
-resource "time_static" "cloudflare_api_token_rotated_at" {
-  triggers = {
-    version = terraform_data.cloudflare_api_token_version.id
-  }
-}
-
 # GitLab admin PAT — used by terraform-admin's gitlab provider.
 resource "terraform_data" "gitlab_api_key_version" {
   triggers_replace = [sha256(var.gitlab_api_key)]

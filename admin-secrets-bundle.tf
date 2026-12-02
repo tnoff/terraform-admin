@@ -106,7 +106,6 @@ locals {
     # `layer-1-rotation-ledger` ConfigMap from them.
     TF_VAR_discord_bot_token_rotated_at           = time_static.discord_bot_token_rotated_at.rfc3339
     TF_VAR_discord_management_token_rotated_at    = time_static.discord_management_token_rotated_at.rfc3339
-    TF_VAR_cloudflare_api_token_rotated_at        = time_static.cloudflare_api_token_rotated_at.rfc3339
     TF_VAR_gitlab_api_key_rotated_at              = time_static.gitlab_api_key_rotated_at.rfc3339
     TF_VAR_ssh_public_key_rotated_at              = time_static.ssh_public_key_rotated_at.rfc3339
     TF_VAR_ci_app_private_key_rotated_at          = time_static.ci_app_private_key_rotated_at.rfc3339
