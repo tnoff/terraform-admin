@@ -137,6 +137,10 @@ locals {
       value       = var.cloudflare_api_token
       description = "Cloudflare API token for cert-manager DNS01 (Secret cloudflare-api-key, key api-key). Same token as terraform/dns."
     }
+    discord_bot_token = {
+      value       = var.discord_bot_token
+      description = "Discord bot token (Secret discord-bot-token, key DISCORD_TOKEN), read by the gateway and dispatcher."
+    }
   }
 }
 
