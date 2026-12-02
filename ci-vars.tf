@@ -37,11 +37,8 @@ locals {
     TF_VAR_cloudflare_api_token  = var.cloudflare_api_token
     TF_VAR_cloudflare_account_id = var.cloudflare_account_id
 
-    # discord_bot_token: back to being pushed, as of the incident on
-    # 2026-09-21 -- see its description in variables.tf for why. It is now
-    # consumed for real, by apps/'s module.discord_bot_token,
-    # not just carried for no reason.
-    TF_VAR_discord_bot_token        = var.discord_bot_token
+    # The bot token reaches the cluster through the runtime secrets vault
+    # (runtime-secrets.tf); only the management token is still pushed.
     TF_VAR_discord_management_token = var.discord_management_token
 
     # hathor_url_token is the only hathor value still pushed: infra reads it (the
@@ -81,7 +78,6 @@ locals {
 
     # See admin_secrets_bundle for the rationale on the rotated_at
     # values — same source, different consumer (CI vs local .envrc).
-    TF_VAR_discord_bot_token_rotated_at           = time_static.discord_bot_token_rotated_at.rfc3339
     TF_VAR_discord_management_token_rotated_at    = time_static.discord_management_token_rotated_at.rfc3339
     TF_VAR_gitlab_api_key_rotated_at              = time_static.gitlab_api_key_rotated_at.rfc3339
     TF_VAR_ssh_public_key_rotated_at              = time_static.ssh_public_key_rotated_at.rfc3339
