@@ -91,6 +91,35 @@ bin/tf plan
 bin/tf apply
 ```
 
+### When the restic snapshot fails
+
+`tf: BACKUP FAILED (terraform exit N)` means terraform finished with exit code `N` (0 is a clean apply) and
+only the snapshot afterwards failed. The state **has** changed and is **not** backed up yet. Do not re-run
+`apply` to redo the backup; fix restic and snapshot by hand. `bin/tf` prints the cause just above that line:
+
+- `restic not installed`, `no RESTIC_REPOSITORY ...` or `restic password file ... missing`: a setup problem;
+  fix it (see the settings above) and snapshot by hand.
+- `repository is already locked` / `the unlock command can be used to remove stale locks`: an earlier restic
+  run (an interrupted backup or prune, a timer, another terminal) left a lock behind.
+
+For the lock, with the same settings `bin/tf` uses:
+
+```bash
+export RESTIC_PASSWORD_FILE=~/.config/restic/pass
+export RESTIC_REPOSITORY="$(cat ~/.config/restic/repository)"
+
+pgrep -a restic        # a restic that is really running owns the lock: wait for it
+restic list locks      # then `restic cat lock <id>` shows the host, pid and age of one
+restic unlock          # removes stale locks only
+restic backup --tag terraform-admin ~/.local/state/terraform-admin
+restic forget --tag terraform-admin --keep-last 20 --prune
+```
+
+Never use `restic unlock --remove-all` here: it also removes locks held by a live process, and unlocking under
+a running prune can corrupt the repository. If `unlock` removes nothing, the lock is still held (or is not
+stale yet); find out who holds it before doing anything else. Check `restic snapshots --tag terraform-admin`
+afterwards for a fresh snapshot.
+
 See the [security notes](README.md#security-notes).
 
 ## Pre-commit and CI
