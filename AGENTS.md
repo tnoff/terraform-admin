@@ -74,15 +74,27 @@ at all (a stack owning its own housing is the bootstrap paradox). Consequences:
 ### Two Discord bot tokens, not one
 
 `discord_bot_token` and `discord_management_token` are two separate Discord
-applications. `discord_bot_token` is the live bot's identity and is consumed by
-`terraform/apps` (`module.discord_bot_token`);
-`discord_management_token` only lets `terraform/discord`'s provider manage
-server structure and never reaches the cluster. Do not point the provider at
-the live bot's token, and do not stop pushing `discord_bot_token` to CI without
-also removing that Secret: they are coupled. The Cloudflare token is the
-deliberate exception: `cloudflare_api_token` serves both `terraform/dns` and
-the in-cluster cert-manager Secret (merged in #137), so rotate it with the
-`tokens/verify` and TXT-record checks in `docs/secret-rotation.md`.
+applications. `discord_bot_token` is the live bot's identity: it is written to
+the runtime secrets vault (`runtime-secrets.tf`) and synced into the
+`discord-bot-token` Secret by External Secrets Operator, and is no longer pushed
+to CI. `discord_management_token` only lets `terraform/discord`'s provider
+manage server structure and never reaches the cluster. Do not point the provider
+at the live bot's token. The Cloudflare token is the deliberate exception to
+"runtime secrets leave CI": `cloudflare_api_token` serves both `terraform/dns`
+(pushed to CI) and the in-cluster cert-manager Secret (written to Vault too), so
+rotate it with the `tokens/verify` and TXT-record checks in
+`docs/secret-rotation.md`. `hathor_url_token` is dual-use for the same reason
+(`terraform/infra` reads it).
+
+### Runtime secrets go to Vault, not CI
+
+A value that exists only to become a Kubernetes Secret belongs in
+`local.runtime_secrets` (`runtime-secrets.tf`), keyed by the secret's name, with
+a matching ExternalSecret in tnoff/docker-apps. Do not add it to `ci-vars.tf`
+or `admin-secrets-bundle.tf`. The Vault secret name equals the input name unless
+the Secret holds a decoded form of a transport-encoded input (then it is stored
+decoded and named for that, for example `backstage_app_private_key_pem`);
+renaming one is breaking. Pushing to CI is for what a CI job itself needs.
 
 ## Module sources
 
