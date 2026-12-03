@@ -63,6 +63,16 @@ locals {
       value       = base64decode(var.backstage_app_private_key_b64)
       description = "Backstage GitHub App private key, PEM (Secret backstage-github-app-credentials, key private-key.pem)."
     }
+    public_probe_dispatcher_app_id = {
+      value       = tostring(var.public_probe_dispatcher_app_id)
+      description = "GitHub App id of the public-probe dispatcher (Secret public-probe-dispatcher in monitoring, key APP_ID)."
+    }
+    # Named _pem, not after the TF_VAR: the variable is base64 for shell transport only,
+    # and the Secret (and so this value) holds the decoded PEM.
+    public_probe_dispatcher_app_private_key_pem = {
+      value       = base64decode(var.public_probe_dispatcher_app_private_key_b64)
+      description = "Public-probe dispatcher GitHub App private key, PEM (Secret public-probe-dispatcher in monitoring, key PRIVATE_KEY, mounted as a file)."
+    }
     backstage_mcp_token = {
       value       = var.backstage_mcp_token
       description = "Backstage externalAccess static token (Secret backstage-mcp-token, key MCP_TOKEN)."

@@ -404,6 +404,17 @@ variable "backstage_app_private_key_b64" {
   description = "Base64 of the tnoff-backstage App private key PEM, single line. Stored in Vault as the decoded PEM (backstage_app_private_key_pem). Written to the runtime secrets vault (runtime-secrets.tf) and synced into the backstage Secrets by External Secrets Operator; no longer pushed to terraform's CI (tnoff/terraform#341)."
 }
 
+variable "public_probe_dispatcher_app_id" {
+  type        = number
+  description = "App ID of the GitHub App the in-cluster public-probe dispatcher uses (Actions: write only, installed on hathor, personal-website, eastbay, magic-mirror-docker and github-workflows). Not a secret. Written to the runtime secrets vault (runtime-secrets.tf) and synced into Secret public-probe-dispatcher by External Secrets Operator (tnoff/docker-apps#1773)."
+}
+
+variable "public_probe_dispatcher_app_private_key_b64" {
+  type        = string
+  sensitive   = true
+  description = "Base64 of the dispatcher App private key PEM, single line. Produce with `base64 -w0 <app>.*.private-key.pem`. Stored in Vault as the decoded PEM (public_probe_dispatcher_app_private_key_pem). Written to the runtime secrets vault (runtime-secrets.tf) and synced into Secret public-probe-dispatcher by External Secrets Operator (tnoff/docker-apps#1773)."
+}
+
 variable "backstage_mcp_token" {
   type        = string
   sensitive   = true
