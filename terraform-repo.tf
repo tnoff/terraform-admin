@@ -35,14 +35,12 @@ locals {
 # state file this stack keeps outside the repo tree. It is created and
 # configured by hand.
 #
-# The cost of that, stated plainly so it is not discovered during a rotation:
-# this repo's CI_APP_* Actions secrets are managed by nothing. They were
-# written by infra and survive as unmanaged values. When the tnoff-ci App key
-# rotates, every other repo picks it up from an apply and THIS one needs:
-#
-#   gh secret set CI_APP_PRIVATE_KEY --repo tnoff/terraform-admin < key.pem
-#
-# See var.ci_app_private_key_b64 and time_static.ci_app_private_key_rotated_at.
+# Neither this repo nor `terraform` holds the tnoff-ci App credentials (CI_APP_*):
+# the App is not installed on either, so a key there could mint nothing and would
+# only be a spare copy of the key that can write to every fleet repo. They were
+# dropped from `terraform` on 2026-12-03 (tnoff/terraform#341); the one workflow that
+# read them, its Renovate job, is paused until a repo-scoped App replaces it. This
+# repo's own hand-managed secrets are the Renovate App's (see docs/secret-rotation.md).
 #
 # Only the App credentials are set below. The ~18 values that are genuinely
 # "what CI is allowed to know" continue to come from
@@ -71,11 +69,7 @@ module "terraform_repo" {
 
   repo_labels = local.triage_labels
 
-  # The same three secrets infra writes to every flipped repo, from the same
-  # admin inputs infra receives them through.
-  action_secrets = {
-    CI_APP_ID          = var.ci_app_id
-    CI_APP_CLIENT_ID   = var.ci_app_client_id
-    CI_APP_PRIVATE_KEY = base64decode(var.ci_app_private_key_b64)
-  }
+  # No tnoff-ci App credentials here (see above). The CI values `terraform` needs are pushed
+  # by github_actions_secret.terraform off local.terraform_ci_vars, not from this block.
+  action_secrets = {}
 }
