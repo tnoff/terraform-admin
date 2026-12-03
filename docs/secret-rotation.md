@@ -1,23 +1,30 @@
 # Secret rotation
 
 Runbook for rotating the credentials this stack holds or originates. The
-authoritative list is `variables.tf` (inputs), `rotation-tracking.tf`
-(which inputs get a rotation timestamp) and this repo's `catalog-info.yaml`
+authoritative list is `variables.tf` (inputs), `runtime-secrets.tf` (which
+inputs go to the runtime secrets vault), `rotation-tracking.tf` (which inputs
+get a rotation timestamp) and this repo's `catalog-info.yaml`
 (one Backstage `Resource` per credential, with its source variable and
 consumers; metadata only, never values). Start there if a name below does not
 match.
 
-Credentials fall into five classes, each with its own procedure:
+Credentials fall into six classes, each with its own procedure:
 
 | Class | Examples | Rotated by |
 |---|---|---|
-| [Operator-rotated secrets](#operator-rotated-secrets) | Discord tokens, Cloudflare tokens, vendor API keys, GitLab tokens, Grafana admin | Mint at the vendor, edit the input, re-apply this stack |
+| [Runtime secrets (Vault)](#runtime-secrets-vault) | Discord bot token, vendor API keys, VPN keys, Eastbay, Grafana admin, Backstage, hathor, the Cloudflare token for cert-manager | Mint at the vendor, edit the input, re-apply this stack: a new Vault secret version, no CI run |
+| [Operator-rotated secrets](#operator-rotated-secrets) | Discord management token, Cloudflare token (for `dns/`), GitLab token, the hathor URL token (for `infra/`), SSH key | Mint at the vendor, edit the input, re-apply this stack |
 | [GitHub App private keys](#github-app-private-keys) | `tnoff-terraform`, `tnoff-ci`, `tnoff-flux`, `tnoff-backstage` | New key in the App settings, edit the input, re-apply |
 | [OCI keys generated here](#oci-keys-generated-by-this-stack) | `terraform-admin`, `mcp-readonly-bot` | `terraform apply -replace` |
 | [Token-exchange apps](#token-exchange-apps) | `terraform-oidc-spike-exchange` (the in-cluster `k8s-workload-exchange` moved to tnoff/terraform) | Deactivate, then `apply -replace`, then apply `trust/` |
 | [Slot-managed credentials](#credentials-rotated-elsewhere) | OCI API keys (`cluster-autoscaler`, `oidc-jwks-publisher`), the local dev S3 key, Discord webhooks | Generation flags in the `terraform` repo |
 
 ## How a rotation reaches consumers
+
+There are two paths. Application runtime secrets (the ones that become
+Kubernetes Secrets) go through OCI Vault and External Secrets Operator; see
+[Runtime secrets (Vault)](#runtime-secrets-vault). Everything CI itself needs
+goes through the push described here.
 
 1. You change an input and `terraform apply` here (locally; this stack is
    never applied by CI).
@@ -44,28 +51,107 @@ Credentials fall into five classes, each with its own procedure:
 Run applies from a clean checkout of `main`. Back up the local state file
 first if you are changing anything destructive.
 
+## Runtime secrets (Vault)
+
+The values that exist only to become Kubernetes Secrets are not pushed to CI.
+`runtime-secrets.tf` writes each one to the runtime secrets vault as an
+`oci_vault_secret` named after its input (renaming is breaking), and
+External Secrets Operator (ESO) syncs it into the Secret the pod already
+mounts. The ExternalSecret for each lives next to its app in `tnoff/docker-apps`
+(`creationPolicy: Merge`, `deletionPolicy: Retain`, `refreshInterval: 1h`).
+
+| Input (= Vault secret name) | Source | Secret it ends up in |
+|---|---|---|
+| `discord_bot_token` | Discord developer portal, live application bot | `discord-bot-token` |
+| `discord_spotify_client_id`, `discord_spotify_client_secret`, `discord_youtube_api_key` | Spotify dashboard; Google Cloud console | `discord-search-creds` |
+| `discord_vpn_private_key`, `discord_vpn_addresses` | Self-generated WireGuard key (Mullvad holds only the public half) and the `Address` (CIDR) Mullvad assigned to that device; replace them together | `discord-vpn-key` (`WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES`) |
+| `openweather_api_key` | OpenWeather | `mirror-openweather-key` in each mirror namespace |
+| `bart_api_key` | 511.org | `mirror-bart-key` in mirror-concord |
+| `five11_api_key` | 511.org (api.511.org token) | `mirror-511-key` in mirror-dublin and mirror-sanjose |
+| `eastbay_contact_email`, `eastbay_contact_number`, `eastbay_email_host_user`, `eastbay_email_host_password`, `eastbay_flask_secret_key` | Business details; SMTP account; `python -c 'import secrets; print(secrets.token_hex(32))'`. Enter them plain | `eastbay-website-creds` |
+| `grafana_admin_user`, `grafana_admin_password` | Chosen by the operator. Enter them plain | `grafana-admin-creds` (see caveat) |
+| `backstage_app_id`, `backstage_app_client_id`, `backstage_app_private_key_pem` (from the `backstage_app_private_key_b64` input, stored decoded) | The tnoff-backstage App settings | `backstage-github-app-credentials` (`private-key.pem` is mounted as a file) |
+| `backstage_mcp_token` | `openssl rand -hex 24` | `backstage-mcp-token` |
+| `hathor_vpn_private_key`, `hathor_vpn_addresses`, `hathor_vpn_server_hostnames` | A **new** Mullvad WireGuard device (mullvad.net/en/account/wireguard-config; never the discord device's): `PrivateKey` and `Address` from the same file, replaced together. The hostnames are a comma-separated list of Mullvad WireGuard servers that exist in gluetun's server list | `hathor-vpn-key` |
+| `hathor_url_token` | `openssl rand -hex 32`. The only auth on the hathor endpoint; rotate on any leak. **Dual-use**: also pushed to CI as `TF_VAR_hathor_url_token` because `infra/` reads it | `hathor-url-token` |
+| `hathor_google_api_key`, `hathor_twitch_client_id`, `hathor_twitch_client_secret` | Google Cloud console (YouTube Data API v3); dev.twitch.tv console | `hathor-api-keys` |
+| `hathor_youtube_cookies_b64` (stored decoded as `hathor_youtube_cookies_txt`) | A Netscape-format cookies file stripped to YouTube only (`scripts/filter_cookies.py cookies.txt --b64` in tnoff/docker-apps, which also prints the one-line base64; a raw browser export holds a login for every site). Expires; replace regularly | `hathor-youtube-cookies` |
+| `cloudflare_api_token` | Cloudflare dashboard, one token with Zone:DNS:Edit + Zone:Zone:Read on both zones. **Dual-use**: also pushed to CI as `TF_VAR_cloudflare_api_token` because `dns/` uses it as its provider credential | `cloudflare-api-key` in cert-manager. Verify with `tokens/verify` and a TXT write/delete before applying (see the Caveats below) |
+
+Procedure:
+
+1. Mint the new value at its source.
+2. Set the new value in your private env file (or the matching `TF_VAR_*`) and
+   re-source it.
+3. `terraform plan` in this repo. Expect the matching
+   `oci_vault_secret.runtime["<name>"]` to update in place (a new secret
+   version). Nothing under `github_actions_secret` changes for these inputs.
+   Then `terraform apply`.
+4. Wait for ESO: the ExternalSecret refreshes within its 1h interval. To force
+   it now, annotate it (`kubectl -n <ns> annotate externalsecret <name>
+   force-sync=$(date +%s) --overwrite`). `kubectl -n <ns> get externalsecret`
+   should show `SecretSynced` and a fresh *last sync*.
+5. Pods that read the Secret as environment variables must restart.
+   Deployments annotated for Reloader (the Discord gateway and dispatcher,
+   mirror, backstage, eastbay) roll on their own; otherwise
+   `kubectl rollout restart`.
+6. Revoke the old value at its source.
+
+No `apps/` apply is involved and no `*_rotated_at` is stamped. The secret-age
+tracker (`ENABLE_VAULT_READER=true`) reads each secret's age from its Vault
+secret version, so a rotation shows up there as soon as the version exists.
+
+Caveats:
+
+- **A broken ExternalSecret keeps the old value.** The Kubernetes Secret
+  persists with its last good data (`deletionPolicy: Retain`), so a failed sync
+  does not break running pods, but a rotation will not arrive. Two Grafana
+  alerts cover it: `ExternalSecret or Store Not Ready` and `No ExternalSecret
+  Reporting Ready`.
+- **Reloader restarts on any data change.** A wrong value in Vault rolls the
+  gateway and dispatcher onto a bad token. Check the value before applying.
+- **Grafana admin credentials** are only read by Grafana when it first
+  initialises its database. Changing them updates the Kubernetes Secret but
+  not the live admin account; a real rotation also needs the Grafana UI, API or
+  `grafana-cli`.
+- **`cloudflare_api_token`** feeds both `terraform/dns` and cert-manager, and
+  Let's Encrypt reuses a validated authorization for about 30 days, so a renewal
+  will not exercise a new token on demand. Before step 3, and again after
+  the ExternalSecret has synced and `apply:dns` is green, prove it against both
+  zones. This writes one TXT record and deletes it; `TOKEN` is the new value:
+
+  ```bash
+  curl -s -H "Authorization: Bearer $TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq '.result.status'   # "active"
+  for Z in tyler-north.com eastbaymassageandlymph.com; do
+    ZONE=$(curl -s -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/zones?name=$Z" | jq -r '.result[0].id')
+    REC=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+      "https://api.cloudflare.com/client/v4/zones/$ZONE/dns_records" \
+      --data "{\"type\":\"TXT\",\"name\":\"_token-check.$Z\",\"content\":\"token-check\",\"ttl\":120}" | jq -r '.result.id')
+    curl -s -X DELETE -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/zones/$ZONE/dns_records/$REC" | jq '.success'   # true
+  done
+  ```
+
+  A failure at the zone step means Zone:Zone:Read is missing; at the record
+  step, Zone:DNS:Edit.
+- **Adding a runtime secret** is a code change, not a rotation: add the input to
+  `variables.tf`, add an entry to `local.runtime_secrets` in `runtime-secrets.tf`,
+  apply here, then add an ExternalSecret next to the app in tnoff/docker-apps. To
+  move an existing terraform-managed Secret across without a gap, see
+  tnoff/terraform's `docs/runtime-secrets.md`.
+
 ## Operator-rotated secrets
 
-Every variable below is an input (set it via `TF_VAR_<name>` or a gitignored
+What is still pushed to `terraform`'s CI: values a CI job itself needs. Every
+variable below is an input (set it via `TF_VAR_<name>` or a gitignored
 `terraform.tfvars`), pushed to `terraform`'s CI, and rotation-tracked. The
-consumer column names the stack that renders it.
+consumer column names the stack that uses it. Application runtime secrets are
+not here; see [Runtime secrets (Vault)](#runtime-secrets-vault).
 
 | Input | Source | Consumer |
 |---|---|---|
-| `discord_bot_token` | Discord developer portal, live application bot | `apps/` -> `discord-bot-token` Secret |
 | `discord_management_token` | Discord developer portal, separate bot application | `discord/` provider (CI only) |
-| `cloudflare_api_token` | Cloudflare dashboard, one token with Zone:DNS:Edit + Zone:Zone:Read on both zones | `dns/` provider (CI) and `apps/` -> `cloudflare-api-key` Secret (cert-manager). Verify with `tokens/verify` and a TXT write/delete before applying (see the Caveats below) |
-| `openweather_api_key`, `bart_api_key` | OpenWeather; 511.org | `apps/` -> `mirror-*-key` Secrets in each mirror namespace |
-| `five11_api_key` | 511.org (api.511.org token) | `apps/` -> `mirror-511-key` Secret in mirror-dublin and mirror-sanjose |
-| `discord_spotify_client_id`, `discord_spotify_client_secret`, `discord_youtube_api_key` | Spotify dashboard; Google Cloud console | `apps/` -> `discord-search-creds` |
-| `discord_vpn_private_key`, `discord_vpn_addresses` | Self-generated WireGuard key (Mullvad holds only the public half) and the `Address` (CIDR) Mullvad assigned to that device when the public half was registered; replace them together | `apps/` -> `discord-vpn-key` (`WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES`) |
-| `eastbay_contact_email`, `eastbay_contact_number`, `eastbay_email_host_user`, `eastbay_email_host_password`, `eastbay_flask_secret_key` | Business details; SMTP account; `python -c 'import secrets; print(secrets.token_hex(32))'` | `apps/` -> `eastbay-website-creds` |
-| `grafana_admin_user`, `grafana_admin_password` | Chosen by the operator | `apps/` -> `grafana-admin-creds` (see caveat) |
-| `backstage_mcp_token` | `openssl rand -hex 24` | `apps/` -> `backstage-mcp-token` |
-| `hathor_vpn_private_key`, `hathor_vpn_addresses`, `hathor_vpn_server_hostnames` | A **new** Mullvad WireGuard device (mullvad.net/en/account/wireguard-config; never the discord device's): `PrivateKey` and `Address` from the same file, replaced together. The hostnames are a comma-separated list of Mullvad WireGuard servers that exist in gluetun's server list | `apps/` -> `hathor-vpn-key` |
-| `hathor_url_token` | `openssl rand -hex 32`. The only auth on the hathor endpoint; rotate on any leak | `apps/` -> `hathor-url-token` |
-| `hathor_google_api_key`, `hathor_twitch_client_id`, `hathor_twitch_client_secret` | Google Cloud console (YouTube Data API v3); dev.twitch.tv console | `apps/` -> `hathor-api-keys` |
-| `hathor_youtube_cookies_b64` | A Netscape-format cookies file stripped to YouTube only (`scripts/filter_cookies.py cookies.txt --b64` in tnoff/docker-apps, which also prints the one-line base64; a raw browser export holds a login for every site). Expires; replace regularly | `apps/` -> `hathor-youtube-cookies` |
+| `cloudflare_api_token` | Cloudflare dashboard, one token with Zone:DNS:Edit + Zone:Zone:Read on both zones | `dns/` provider (CI). Also written to Vault for cert-manager (see [Runtime secrets (Vault)](#runtime-secrets-vault), which has the verification steps) |
+| `hathor_url_token` | `openssl rand -hex 32` | `infra/` (the `HATHOR_TOKEN` repo secret) in CI. Also written to Vault for the hathor pods |
 | `gitlab_api_key` | GitLab personal access token, scope `api` (admin user) | `infra/` GitLab provider (CI only) |
 | *(none: `GITLAB_MIRROR_TOKEN`)* | Not an operator input. `terraform/infra` mints it for the `tnoff-ci` service account (`read_api` + `write_repository`, 90 days) and writes it to the `github-workflows` repo; it re-mints itself when an apply runs in its last 14 days. See [fleet-mirror](https://github.com/tnoff/github-workflows/blob/main/docs/fleet-mirror.md). Verify with `gh workflow run fleet-mirror.yml --repo tnoff/github-workflows -f dry_run=true` | `github-workflows` Actions secret |
 | `ssh_public_key` | `ssh-keygen` | `oci/` OKE node cloud-init |
@@ -86,42 +172,19 @@ Procedure:
 5. Land a trivial change under the consuming stack's directory (see
    [How a rotation reaches consumers](#how-a-rotation-reaches-consumers)) and
    confirm `apply:<stack>` succeeded.
-6. Restart in-cluster consumers that do not roll via Reloader, then revoke the
-   old value at its source.
+6. Revoke the old value at its source.
 
 Caveats:
 
-- **Eastbay contact email and number** are entered plain. `ci-vars.tf`
-  base64-encodes them before pushing, and `apps/` decodes them back.
-- **Grafana admin credentials** are only read by Grafana when it first
-  initialises its database. Changing them updates the Kubernetes Secret but
-  not the live admin account; a real rotation also needs the Grafana UI, API or
-  `grafana-cli`. The Secret deliberately carries no `last-rotated` annotation.
 - **`ssh_public_key`** only affects newly created nodes. Existing nodes keep
   the old authorised key until the node pool is cycled (see the node pool cycle
   runbook in the docker-apps TechDocs).
-- **`cloudflare_api_token`** feeds both `terraform/dns` and cert-manager, and
-  Let's Encrypt reuses a validated authorization for about 30 days, so a renewal
-  will not exercise a new token on demand. Before step 3, and again after
-  `apply:apps` and `apply:dns` are green, prove it against both zones. This
-  writes one TXT record and deletes it; `TOKEN` is the new value:
-
-  ```bash
-  curl -s -H "Authorization: Bearer $TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq '.result.status'   # "active"
-  for Z in tyler-north.com eastbaymassageandlymph.com; do
-    ZONE=$(curl -s -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/zones?name=$Z" | jq -r '.result[0].id')
-    REC=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-      "https://api.cloudflare.com/client/v4/zones/$ZONE/dns_records" \
-      --data "{\"type\":\"TXT\",\"name\":\"_token-check.$Z\",\"content\":\"token-check\",\"ttl\":120}" | jq -r '.result.id')
-    curl -s -X DELETE -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/zones/$ZONE/dns_records/$REC" | jq '.success'   # true
-  done
-  ```
-
-  A failure at the zone step means Zone:Zone:Read is missing; at the record
-  step, Zone:DNS:Edit.
-- **`discord_bot_token` and `discord_management_token`** are two different bot
-  applications; never point `terraform/discord` at the live bot's token, and
-  never stop pushing `discord_bot_token` to CI (see
+- **`cloudflare_api_token` and `hathor_url_token`** are dual-use: one input,
+  two destinations (CI and Vault). Rotating either updates both in the same
+  apply, but the cluster copy then follows the Vault path (ESO refresh and pod
+  restart) while CI picks it up on its next apply.
+- **`discord_management_token` and the bot token** are two different bot
+  applications; never point `terraform/discord` at the live bot's token (see
   [AGENTS.md](AGENTS.md#two-discord-bot-tokens-not-one)).
 
 ## GitHub App private keys
@@ -134,7 +197,7 @@ Six Apps, deliberately separate so each has its own blast radius.
 | `ci_app_private_key_b64` | `tnoff-ci` (Contents + Workflows write; installed on selected repos, not `terraform` or `terraform-admin`; no ruleset bypass) | `CI_APP_PRIVATE_KEY` Actions secret in every repo it is installed on |
 | `changelog_app_private_key_b64` | changelog App (Contents write only; the only ruleset bypass actor) | `CHANGELOG_APP_PRIVATE_KEY` Actions secret on the repos that run `assemble-changelog` only |
 | `flux_app_private_key_b64` | `tnoff-flux` (Contents read on `docker-apps`) | `bootstrap/`: the `.envrc` locally and the `bootstrap-plan` / `bootstrap-apply` Environment secrets in CI (never a repo-level secret) |
-| `backstage_app_private_key_b64` | `tnoff-backstage` (Contents + Metadata read) | `apps/` -> `backstage-github-app-credentials` |
+| `backstage_app_private_key_b64` | `tnoff-backstage` (Contents + Metadata read) | The runtime secrets vault (stored decoded), then ESO -> `backstage-github-app-credentials` |
 
 The sixth, the Renovate App for this repo only, is not an input here (the bootstrap stack cannot own its own repo): its `RENOVATE_APP_CLIENT_ID` and `RENOVATE_APP_PRIVATE_KEY` are hand-set secrets on `tnoff/terraform-admin`.
 
@@ -168,8 +231,9 @@ Per-App steps:
   Secret. Check `flux get sources git flux-system` shows `Ready: True` with a
   recent update. Flux mints its own hourly tokens, so there is no expiry to
   chase.
-- **`tnoff-backstage`:** land a change under `apps/`, then restart the Backstage
-  Deployment if it does not roll.
+- **`tnoff-backstage`:** applying this stack writes a new Vault secret version
+  (`backstage_app_private_key_pem`); ESO syncs it within the hour, and the
+  Backstage Deployment rolls via Reloader (restart it if it does not).
 
 ## OCI keys generated by this stack
 

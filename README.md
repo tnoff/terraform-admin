@@ -11,13 +11,18 @@ Bootstrap Terraform for the OCI tenancy that hosts everything else: the
   stack authenticates with, and a tenancy-wide read-only user for the local OCI
   MCP server
 - A KMS vault and key that encrypt state at rest
+- A second, separate OCI Vault (`runtime-secrets`) holding the application runtime
+  secrets, one `oci_vault_secret` per value (`runtime-secrets.tf`); External Secrets
+  Operator syncs them into the cluster, so CI never sees them
 - One Object Storage bucket per entry in `var.workspaces`
   ([variables.tf](https://github.com/tnoff/terraform-admin/blob/main/variables.tf)
   is the source of truth), `terraform-state-<workspace>`, used as the remote
   state backend by the workload stacks
 - The `terraform` GitHub repo and every CI credential its workflows use, as
   GitHub Actions secrets and variables (plus a frozen GitLab mirror project with
-  the same values as CI variables, kept only as a rollback path)
+  the same values as CI variables, kept only as a rollback path). Runtime secrets
+  that only exist to become Kubernetes Secrets are not among them; they go to the
+  runtime secrets vault instead
 - The GitHub token-exchange app (CI's own login). The trusts, the in-cluster token-exchange app, the hosted key set
   bucket and the per-stack plan/apply identities are in tnoff/terraform (`trust/` and `oci/`;
   [in-cluster workload federation](https://github.com/tnoff/terraform/blob/main/docs/k8s-workload-federation.md)).
@@ -86,7 +91,8 @@ To rotate a credential, see [secret-rotation.md](https://github.com/tnoff/terraf
 ## Security notes
 
 - The state file holds the **unencrypted** admin private key and every
-  sensitive `TF_VAR_*` value pushed to GitHub Actions. Treat any backup or sync
+  sensitive `TF_VAR_*` value pushed to GitHub Actions, and the values written to
+  the runtime secrets vault. Treat any backup or sync
   target for it as you would those credentials: prefer an encrypted target
   (git-crypt, restic, an encrypted volume) over a general-purpose sync. Relaxing
   this is acceptable only for a personal, single-user tenancy.

@@ -43,9 +43,13 @@ spec:
 # `spec.system`-scoped: most credentials cross systems, and giving them one
 # would crowd the service graphs.
 #
+# Runtime secrets (the ones that end up as Kubernetes Secrets) are written to the
+# runtime-secrets vault by runtime-secrets.tf and synced into the cluster by External
+# Secrets Operator, not pushed to terraform's CI; their entries say so and depend on the
+# runtime-secrets-vault Resource below.
+#
 # Deliberately omitted: non-secret variables (IDs, regions, names, the SSH public
-# key, the eastbay contact details, GitHub App/installation IDs) and the OCI
-# Vault/state-bucket machinery. In-cluster Secrets that terraform/apps derives
+# key, GitHub App/installation IDs) and the state-bucket machinery. In-cluster Secrets that terraform/apps derives
 # from OCI keys and bucket credentials (os-push creds, scanner configs,
 # flux_system_*) are plumbing, not originating credentials, so they are not
 # listed.
@@ -54,14 +58,17 @@ kind: Resource
 metadata:
   name: discord-bot-token
   description: >-
-    The live Discord application bot's token (variable discord_bot_token). Flows to
-    terraform/apps, which creates the discord-bot-token Secret the bot and dispatcher
-    read directly. Distinct from discord-management-token on purpose: sharing one
+    The live Discord application bot's token (variable discord_bot_token). Stored in
+    the runtime secrets vault (runtime-secrets.tf) and synced by External Secrets
+    Operator into the discord-bot-token Secret the bot and dispatcher read directly;
+    Reloader rolls them when a new Vault version lands. Distinct from discord-management-token on purpose: sharing one
     token between the live bot and terraform's provider is what caused the earlier
     crash-loop. Operator-rotated; rotation-tracked.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/discord-gateway
     - component:default/discord-dispatcher
@@ -87,11 +94,14 @@ metadata:
   description: >-
     Spotify client ID and secret plus the YouTube Data API key behind discord's search
     tier (variables discord_spotify_client_id, discord_spotify_client_secret,
-    discord_youtube_api_key). Created in-cluster as the discord-search-creds Secret by
-    terraform/apps. Vendor-issued; rotation-tracked.
+    discord_youtube_api_key). Stored in the runtime secrets vault and synced into the
+    discord-search-creds Secret by External Secrets Operator. Vendor-issued; its age is
+    read from the Vault secret version.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/discord-gateway
     - component:default/discord-broker
@@ -105,12 +115,15 @@ metadata:
   description: >-
     WireGuard private key for the Mullvad tunnel the downloader's gluetun sidecar
     routes per-download exits through (variable discord_vpn_private_key).
-    Self-generated; Mullvad only holds the public half. Created in-cluster as the
-    discord-vpn-key Secret by terraform/apps, together with the device's tunnel
-    address (variable discord_vpn_addresses, WIREGUARD_ADDRESSES).
+    Self-generated; Mullvad only holds the public half. Stored in the runtime secrets
+    vault and synced into the discord-vpn-key Secret by External Secrets Operator,
+    together with the device's tunnel address (variable discord_vpn_addresses,
+    WIREGUARD_ADDRESSES).
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/discord-downloader
 ---
@@ -121,11 +134,14 @@ metadata:
   description: >-
     WireGuard private key for the Mullvad tunnel hathor's sync CronJob runs through
     its gluetun sidecar (variable hathor_vpn_private_key, with its address in
-    hathor_vpn_addresses and the server pool in hathor_vpn_server_hostnames). A separate Mullvad device from discord-vpn-private-key.
-    Created in-cluster as the hathor-vpn-key Secret by terraform/apps.
+    hathor_vpn_addresses and the server pool in hathor_vpn_server_hostnames). A separate
+    Mullvad device from discord-vpn-private-key. Stored in the runtime secrets vault and
+    synced into the hathor-vpn-key Secret by External Secrets Operator.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   system: hathor
   dependencyOf:
     - component:default/hathor-podcasts
@@ -136,11 +152,15 @@ metadata:
   name: hathor-url-token
   description: >-
     Long random URL-path token that is the only authentication on hathor's public
-    download endpoint (variable hathor_url_token). Created in-cluster as the
-    hathor-url-token Secret by terraform/apps. Rotate on any leak.
+    download endpoint (variable hathor_url_token). Stored in the runtime secrets vault
+    and synced into the hathor-url-token Secret by External Secrets Operator; the same
+    input is still pushed to terraform's CI because terraform/infra reads it (the
+    HATHOR_TOKEN repo secret). Rotate on any leak.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   system: hathor
   dependencyOf:
     - component:default/hathor-podcasts
@@ -152,11 +172,13 @@ metadata:
   description: >-
     Google (YouTube Data API) and Twitch (Helix) credentials hathor reads from its
     environment (variables hathor_google_api_key, hathor_twitch_client_id,
-    hathor_twitch_client_secret). Created in-cluster as the hathor-api-keys Secret
-    by terraform/apps.
+    hathor_twitch_client_secret). Stored in the runtime secrets vault and synced into
+    the hathor-api-keys Secret by External Secrets Operator.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   system: hathor
   dependencyOf:
     - component:default/hathor-podcasts
@@ -168,11 +190,14 @@ metadata:
   description: >-
     Netscape-format YouTube cookies file yt-dlp reads, mounted into the hathor pod
     as a file (variable hathor_youtube_cookies_b64, base64 on the way in). Expires,
-    so it is replaced regularly. Created in-cluster as the hathor-youtube-cookies
-    Secret by terraform/apps.
+    so it is replaced regularly. Stored in the runtime secrets vault as the decoded
+    file (hathor_youtube_cookies_txt) and synced into the hathor-youtube-cookies
+    Secret by External Secrets Operator.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   system: hathor
   dependencyOf:
     - component:default/hathor-podcasts
@@ -183,13 +208,16 @@ metadata:
   name: cloudflare-api-token
   description: >-
     Cloudflare API token (variable cloudflare_api_token; Zone:DNS:Edit + Zone:Zone:Read
-    on both zones). Used by terraform/dns to manage DNS records, and rendered by
-    terraform/apps as the cloudflare-api-key Secret in the cert-manager namespace for
-    cert-manager's DNS-01 solver. One token since terraform-admin#137, so a bad rotation
-    breaks DNS applies and certificate renewal together.
+    on both zones). Used by terraform/dns to manage DNS records (still pushed to
+    terraform's CI for that), and also stored in the runtime secrets vault and synced by
+    External Secrets Operator into the cloudflare-api-key Secret in the cert-manager
+    namespace for cert-manager's DNS-01 solver. One token since terraform-admin#137, so a
+    bad rotation breaks DNS applies and certificate renewal together.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/terraform
     - resource:default/cloudflare-api-key
@@ -201,11 +229,13 @@ metadata:
   name: openweather-api-key
   description: >-
     Free-tier OpenWeather API key shared by all three MagicMirror sites (variable
-    openweather_api_key). terraform/apps creates the mirror-openweather-key Secret in
-    each mirror namespace.
+    openweather_api_key). Stored in the runtime secrets vault and synced into the
+    mirror-openweather-key Secret in each mirror namespace by External Secrets Operator.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/mirror-sanjose
     - component:default/mirror-dublin
@@ -217,11 +247,13 @@ metadata:
   name: bart-api-key
   description: >-
     511.org transit token that MMM-BartTimes authenticates with (variable
-    bart_api_key). Shared by the dublin, concord and sanjose sites; terraform/apps creates the
-    mirror-bart-key Secret in each.
+    bart_api_key). Stored in the runtime secrets vault and synced into the
+    mirror-bart-key Secret in mirror-concord by External Secrets Operator.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/mirror-dublin
     - component:default/mirror-concord
@@ -233,11 +265,14 @@ metadata:
   name: five11-api-key
   description: >-
     511.org transit token that MMM-BartTimes reads from FIVE11_API_KEY (variable
-    five11_api_key) for the VTA and ACE boards. terraform/apps creates the
-    mirror-511-key Secret in mirror-dublin and mirror-sanjose.
+    five11_api_key) for the VTA and ACE boards. Stored in the runtime secrets vault and
+    synced into the mirror-511-key Secret in mirror-dublin and mirror-sanjose by External
+    Secrets Operator.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/mirror-dublin
     - component:default/mirror-sanjose
@@ -248,11 +283,14 @@ metadata:
   name: eastbay-smtp-credentials
   description: >-
     SMTP username and password the Eastbay website uses to send contact-form email
-    (variables eastbay_email_host_user, eastbay_email_host_password). Part of the
-    eastbay-website-creds Secret created by terraform/apps.
+    (variables eastbay_email_host_user, eastbay_email_host_password). Stored in the
+    runtime secrets vault; part of the eastbay-website-creds Secret that External Secrets
+    Operator syncs.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/eastbay
 ---
@@ -262,11 +300,14 @@ metadata:
   name: eastbay-flask-secret-key
   description: >-
     Flask session-signing key for the Eastbay website (variable
-    eastbay_flask_secret_key). Self-generated random value, no vendor dashboard. Part
-    of the eastbay-website-creds Secret.
+    eastbay_flask_secret_key). Self-generated random value, no vendor dashboard. Stored
+    in the runtime secrets vault; part of the eastbay-website-creds Secret that External
+    Secrets Operator syncs.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/eastbay
 ---
@@ -278,11 +319,14 @@ metadata:
     Grafana's bootstrap admin username and password (variables grafana_admin_user,
     grafana_admin_password). Caveat: Grafana only reads them when first initialising
     its user DB, so changing the variable does NOT change the live account; a real
-    rotation still goes through Grafana itself. Created as the grafana-admin-creds
-    Secret by terraform/apps; also read by the grafana-sa-bootstrap Job.
+    rotation still goes through Grafana itself. Stored in the runtime secrets vault and
+    synced into the grafana-admin-creds Secret by External Secrets Operator; also read by
+    the grafana-sa-bootstrap Job.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/grafana
 ---
@@ -293,10 +337,14 @@ metadata:
   description: >-
     Private key of the tnoff-backstage GitHub App, which Backstage uses for catalog
     discovery and TechDocs source reads (variable backstage_app_private_key_b64).
-    terraform/apps decodes it into the backstage-github-app-credentials Secret.
+    Stored in the runtime secrets vault as the decoded PEM
+    (backstage_app_private_key_pem) and synced into the backstage-github-app-credentials
+    Secret by External Secrets Operator.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/backstage
 ---
@@ -307,11 +355,13 @@ metadata:
   description: >-
     Static externalAccess token for Backstage's backend auth, used by the local
     backstage MCP client over the bastion port-forward (variable backstage_mcp_token).
-    Created as the backstage-mcp-token Secret by terraform/apps. Any random string
-    works.
+    Stored in the runtime secrets vault and synced into the backstage-mcp-token Secret by
+    External Secrets Operator. Any random string works.
 spec:
   type: credential
   owner: group:default/admin
+  dependsOn:
+    - resource:default/runtime-secrets-vault
   dependencyOf:
     - component:default/backstage
     - component:default/mcp-local
@@ -439,3 +489,18 @@ spec:
   system: ci-federation
   dependencyOf:
     - component:default/terraform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: runtime-secrets-vault
+  description: >-
+    The OCI Vault that holds the application runtime secrets (module.runtime_secrets_vault in
+    state-backend.tf; secrets written by runtime-secrets.tf, one oci_vault_secret per value,
+    named after its input). Separate from the state-encryption vault. The cluster reads it
+    through External Secrets Operator with the scoped eso-reader IAM user (read secret-bundles
+    on this vault only); the secret-age tracker reads secret versions for ages. Metadata only,
+    never values.
+spec:
+  type: vault
+  owner: group:default/admin

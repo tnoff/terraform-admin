@@ -68,7 +68,7 @@ before its backend can initialise.
 Two channels carry the same values:
 
 **CI.** `ci-vars.tf` builds one map, `local.terraform_ci_vars` (OCI auth, every
-`TF_VAR_*` input the stacks need, and the `*_rotated_at` timestamps), and writes
+`TF_VAR_*` input a CI job needs, and the `*_rotated_at` timestamps), and writes
 it to the `terraform` repo as `github_actions_secret.terraform` and
 `github_actions_variable.terraform`. Anything in `local.terraform_github_public`
 (public IDs, the SSH public key, the rotation timestamps) becomes an Actions
@@ -80,8 +80,19 @@ In `terraform`'s workflows the `.github/actions/terragrunt` composite action
 exports `TF_VAR_*` and `OCI_*` secrets and variables as environment variables.
 It lowercases the `TF_VAR_` suffix (GitHub upper-cases secret names and
 terraform's lookup is case-sensitive), base64-decodes `OCI_API_KEY_B64` to a
-file, and exports `OCI_PRIVATE_KEY_PATH`. The workflows pass the whole
-`secrets`/`vars` context, so a new `TF_VAR_` added here needs no workflow edit.
+file, and exports `OCI_PRIVATE_KEY_PATH`. The apply workflows pass each stack
+only the secrets it needs (`ci/stack-secrets.json` in `terraform`), so a new
+`TF_VAR_` pushed here also needs a line there; the plan matrix still passes the
+whole context.
+
+**Vault.** Application runtime secrets (the ones that become Kubernetes Secrets)
+are not in that map. `runtime-secrets.tf` writes each one to the runtime secrets
+vault (`module.runtime_secrets_vault`, separate from the state-encryption vault)
+as an `oci_vault_secret`, and External Secrets Operator syncs it into the
+cluster. The vault OCID reaches `terraform` as the
+`TF_VAR_runtime_secrets_vault_ocid` Actions variable. A value that two stacks
+need (the Cloudflare token for `dns/`, the hathor URL token for `infra/`) is
+written to both places from the same input.
 
 **Local.** The apply writes `generated-output/.envrc` with export lines for the
 same values, plus `OCI_PRIVATE_KEY_PATH` pointing at the PEM on disk. Symlink it
