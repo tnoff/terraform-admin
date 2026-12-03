@@ -215,10 +215,10 @@ Per-App steps:
 - **`tnoff-terraform`:** the apply above updates `terraform`'s secret.
   Subsequent `infra/` runs authenticate with the new key. This App has no
   rotation timestamp in `rotation-tracking.tf`.
-- **`tnoff-ci`:** `terraform_repo` here updates `terraform`'s copy. Every other
-  repo's `CI_APP_PRIVATE_KEY` is written by `terraform/infra`, so land a
-  change under `infra/` for it to re-apply. This repo has no `CI_APP_*`
-  secrets: tnoff-ci is not installed here.
+- **`tnoff-ci`:** every repo's `CI_APP_PRIVATE_KEY` is written by
+  `terraform/infra`, so land a change under `infra/` for it to re-apply.
+  Neither `terraform` nor this repo holds a copy: the App is not installed on
+  either, and the one `terraform` workflow that read it (Renovate) is paused.
 - **Renovate App (this repo only):** its `RENOVATE_APP_CLIENT_ID` and
   `RENOVATE_APP_PRIVATE_KEY` secrets are hand-managed (the bootstrap stack
   cannot own its own repo):
