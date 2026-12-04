@@ -17,7 +17,7 @@ How `terraform-admin` bootstraps the OCI tenancy and hands credentials to the
   bucket per workspace, and the credentials and settings the workload repo's CI
   authenticates with.
 - **`terraform`** is the workload: Terragrunt stacks (`oci/`, `discord/`,
-  `infra/`, `bootstrap/`, `apps/`, `dns/`, `trust/`) with remote state in the buckets
+  `infra/`, `bootstrap/`, `apps/`, `trust/`) with remote state in the buckets
   created here. `oci/` owns the per-stack CI identities and `trust/` the identity-propagation
   trusts and the in-cluster token-exchange app; this repo keeps only the GitHub token-exchange
   app, because that is what CI logs in with. Its CI plans on pull requests and applies on merge to `main`.
@@ -90,8 +90,8 @@ are not in that map. `runtime-secrets.tf` writes each one to the runtime secrets
 vault (`module.runtime_secrets_vault`, separate from the state-encryption vault)
 as an `oci_vault_secret`, and External Secrets Operator syncs it into the
 cluster. The vault OCID reaches `terraform` as the
-`TF_VAR_runtime_secrets_vault_ocid` Actions variable. A value that two stacks
-need (the Cloudflare token for `dns/`, the hathor URL token for `infra/`) is
+`TF_VAR_runtime_secrets_vault_ocid` Actions variable. A value that a stack and the cluster both
+need (the hathor URL token for `infra/`) is
 written to both places from the same input.
 
 **Local.** The apply writes `generated-output/.envrc` with export lines for the
@@ -116,7 +116,7 @@ trust, so any `TECHDOCS_S3_*` secrets left on it are unused.)
    `generated-output/`.
 3. Symlink the `.envrc` into `terraform` as above.
 4. In `terraform`, apply the stacks in order (`terragrunt run --all apply`).
-   `apps/`, `dns/` and `bootstrap/` need a live bastion tunnel and the
+   `apps/` and `bootstrap/` need a live bastion tunnel and the
    `oci-kms` kubeconfig context. On a fresh tenancy CI cannot sign in until the identities
    (`oci/`) and the trusts (`trust/`) exist, so apply those two locally first with the admin
    key; `trust/` also applies through the trust it manages, and that local apply is its

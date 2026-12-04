@@ -141,11 +141,11 @@ locals {
       value       = var.grafana_admin_password
       description = "Grafana bootstrap admin password (Secret grafana-admin-creds, key admin-password). Only read on Grafana's first boot."
     }
-    # Dual-use: terraform/dns uses the same token as its provider credential, so the GitHub
-    # copy stays. This is a second destination for the same input, not a move.
+    # Vault-only: terraform/dns is gone (tnoff/terraform#377), so nothing in CI needs it. Read by
+    # cert-manager and external-dns (docker-apps), each through its own ExternalSecret.
     cloudflare_api_token = {
       value       = var.cloudflare_api_token
-      description = "Cloudflare API token for cert-manager DNS01 (Secret cloudflare-api-key, key api-key). Same token as terraform/dns."
+      description = "Cloudflare API token for cert-manager DNS01 (Secret cloudflare-api-key, key api-key) and external-dns (Secret external-dns-cloudflare, key api-token)."
     }
     discord_bot_token = {
       value       = var.discord_bot_token

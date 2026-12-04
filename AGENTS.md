@@ -79,11 +79,10 @@ the runtime secrets vault (`runtime-secrets.tf`) and synced into the
 `discord-bot-token` Secret by External Secrets Operator, and is no longer pushed
 to CI. `discord_management_token` only lets `terraform/discord`'s provider
 manage server structure and never reaches the cluster. Do not point the provider
-at the live bot's token. The Cloudflare token is the deliberate exception to
-"runtime secrets leave CI": `cloudflare_api_token` serves both `terraform/dns`
-(pushed to CI) and the in-cluster cert-manager Secret (written to Vault too), so
+at the live bot's token. `cloudflare_api_token` is Vault-only now (`terraform/dns` is gone,
+tnoff/terraform#377) and serves cert-manager and external-dns in the cluster, so
 rotate it with the `tokens/verify` and TXT-record checks in
-`docs/secret-rotation.md`. `hathor_url_token` is dual-use for the same reason
+`docs/secret-rotation.md`. `hathor_url_token` is still dual-use
 (`terraform/infra` reads it).
 
 ### Runtime secrets go to Vault, not CI

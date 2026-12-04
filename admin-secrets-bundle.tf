@@ -40,7 +40,6 @@ locals {
     TF_VAR_oidc_exchange_client_id  = oci_identity_domains_app.oidc_exchange.name
     TF_VAR_oidc_exchange_domain_url = local.oidc_domain_endpoint
 
-    TF_VAR_cloudflare_api_token  = var.cloudflare_api_token
     TF_VAR_cloudflare_account_id = var.cloudflare_account_id
 
     # The bot token reaches the cluster through the runtime secrets vault
