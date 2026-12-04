@@ -12,8 +12,8 @@ Credentials fall into six classes, each with its own procedure:
 
 | Class | Examples | Rotated by |
 |---|---|---|
-| [Runtime secrets (Vault)](#runtime-secrets-vault) | Discord bot token, vendor API keys, VPN keys, Eastbay, Grafana admin, Backstage, hathor, the Cloudflare token for cert-manager | Mint at the vendor, edit the input, re-apply this stack: a new Vault secret version, no CI run |
-| [Operator-rotated secrets](#operator-rotated-secrets) | Discord management token, Cloudflare token (for `dns/`), GitLab token, the hathor URL token (for `infra/`), SSH key | Mint at the vendor, edit the input, re-apply this stack |
+| [Runtime secrets (Vault)](#runtime-secrets-vault) | Discord bot token, vendor API keys, VPN keys, Eastbay, Grafana admin, Backstage, hathor, the Cloudflare token for cert-manager and external-dns | Mint at the vendor, edit the input, re-apply this stack: a new Vault secret version, no CI run |
+| [Operator-rotated secrets](#operator-rotated-secrets) | Discord management token, GitLab token, the hathor URL token (for `infra/`), SSH key | Mint at the vendor, edit the input, re-apply this stack |
 | [GitHub App private keys](#github-app-private-keys) | `tnoff-terraform`, `tnoff-ci`, `tnoff-flux`, `tnoff-backstage` | New key in the App settings, edit the input, re-apply |
 | [OCI keys generated here](#oci-keys-generated-by-this-stack) | `terraform-admin`, `mcp-readonly-bot` | `terraform apply -replace` |
 | [Token-exchange apps](#token-exchange-apps) | `terraform-oidc-spike-exchange` (the in-cluster `k8s-workload-exchange` moved to tnoff/terraform) | Deactivate, then `apply -replace`, then apply `trust/` |
@@ -77,7 +77,7 @@ mounts. The ExternalSecret for each lives next to its app in `tnoff/docker-apps`
 | `hathor_url_token` | `openssl rand -hex 32`. The only auth on the hathor endpoint; rotate on any leak. **Dual-use**: also pushed to CI as `TF_VAR_hathor_url_token` because `infra/` reads it | `hathor-url-token` |
 | `hathor_google_api_key`, `hathor_twitch_client_id`, `hathor_twitch_client_secret` | Google Cloud console (YouTube Data API v3); dev.twitch.tv console | `hathor-api-keys` |
 | `hathor_youtube_cookies_b64` (stored decoded as `hathor_youtube_cookies_txt`) | A Netscape-format cookies file stripped to YouTube only (`scripts/filter_cookies.py cookies.txt --b64` in tnoff/docker-apps, which also prints the one-line base64; a raw browser export holds a login for every site). Expires; replace regularly | `hathor-youtube-cookies` |
-| `cloudflare_api_token` | Cloudflare dashboard, one token with Zone:DNS:Edit + Zone:Zone:Read on both zones. **Dual-use**: also pushed to CI as `TF_VAR_cloudflare_api_token` because `dns/` uses it as its provider credential | `cloudflare-api-key` in cert-manager. Verify with `tokens/verify` and a TXT write/delete before applying (see the Caveats below) |
+| `cloudflare_api_token` | Cloudflare dashboard, one token with Zone:DNS:Edit + Zone:Zone:Read on both zones. Vault only (`terraform/dns` is gone, tnoff/terraform#377) | `cloudflare-api-key` in cert-manager and `external-dns-cloudflare` in kube-system (external-dns). Verify with `tokens/verify` and a TXT write/delete before applying (see the Caveats below) |
 
 Procedure:
 
@@ -115,11 +115,14 @@ Caveats:
   initialises its database. Changing them updates the Kubernetes Secret but
   not the live admin account; a real rotation also needs the Grafana UI, API or
   `grafana-cli`.
-- **`cloudflare_api_token`** feeds both `terraform/dns` and cert-manager, and
+- **`cloudflare_api_token`** feeds cert-manager and external-dns, and
   Let's Encrypt reuses a validated authorization for about 30 days, so a renewal
   will not exercise a new token on demand. Before step 3, and again after
-  the ExternalSecret has synced and `apply:dns` is green, prove it against both
-  zones. This writes one TXT record and deletes it; `TOKEN` is the new value:
+  both ExternalSecrets (`cloudflare-api-key` and `external-dns-cloudflare`) have
+  synced, prove it against both zones. external-dns reads the token as an
+  environment variable, so it only picks up the new value when its pod restarts:
+  `kubectl -n kube-system rollout restart deploy/external-dns`, then check its
+  logs show `All records are already up to date` and no Cloudflare errors. This writes one TXT record and deletes it; `TOKEN` is the new value:
 
   ```bash
   curl -s -H "Authorization: Bearer $TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq '.result.status'   # "active"
@@ -151,7 +154,7 @@ not here; see [Runtime secrets (Vault)](#runtime-secrets-vault).
 | Input | Source | Consumer |
 |---|---|---|
 | `discord_management_token` | Discord developer portal, separate bot application | `discord/` provider (CI only) |
-| `cloudflare_api_token` | Cloudflare dashboard, one token with Zone:DNS:Edit + Zone:Zone:Read on both zones | `dns/` provider (CI). Also written to Vault for cert-manager (see [Runtime secrets (Vault)](#runtime-secrets-vault), which has the verification steps) |
+| `cloudflare_api_token` | Cloudflare dashboard, one token with Zone:DNS:Edit + Zone:Zone:Read on both zones | cert-manager and external-dns, through the runtime vault (see [Runtime secrets (Vault)](#runtime-secrets-vault), which has the verification steps) |
 | `hathor_url_token` | `openssl rand -hex 32` | `infra/` (the `HATHOR_TOKEN` repo secret) in CI. Also written to Vault for the hathor pods |
 | `gitlab_api_key` | GitLab personal access token, scope `api` (admin user) | `infra/` GitLab provider (CI only) |
 | *(none: `GITLAB_MIRROR_TOKEN`)* | Not an operator input. `terraform/infra` mints it for the `tnoff-ci` service account (`read_api` + `write_repository`, 90 days) and writes it to the `github-workflows` repo; it re-mints itself when an apply runs in its last 14 days. See [fleet-mirror](https://github.com/tnoff/github-workflows/blob/main/docs/fleet-mirror.md). Verify with `gh workflow run fleet-mirror.yml --repo tnoff/github-workflows -f dry_run=true` | `github-workflows` Actions secret |
@@ -180,8 +183,8 @@ Caveats:
 - **`ssh_public_key`** only affects newly created nodes. Existing nodes keep
   the old authorised key until the node pool is cycled (see the node pool cycle
   runbook in the docker-apps TechDocs).
-- **`cloudflare_api_token` and `hathor_url_token`** are dual-use: one input,
-  two destinations (CI and Vault). Rotating either updates both in the same
+- **`hathor_url_token`** is dual-use: one input,
+  two destinations (CI and Vault). Rotating it updates both in the same
   apply, but the cluster copy then follows the Vault path (ESO refresh and pod
   restart) while CI picks it up on its next apply.
 - **`discord_management_token` and the bot token** are two different bot

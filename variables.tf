@@ -124,7 +124,7 @@ variable "mcp_readonly_private_key_path" {
 # ==============================================================================
 
 variable "cloudflare_api_token" {
-  description = "Cloudflare API token (Zone:DNS:Edit + Zone:Zone:Read on tyler-north.com and eastbaymassageandlymph.com). One token for both consumers: terraform/dns's cloudflare provider and, via apps/, the cloudflare-api-key Secret in the cert-manager namespace that cert-manager's DNS01 solver reads. Merged from a separate cloudflare_dns01_token (terraform-admin#137): a bad rotation breaks DNS applies and certificate renewal together, so verify it with the tokens/verify call and a TXT write before relying on it."
+  description = "Cloudflare API token (Zone:DNS:Edit + Zone:Zone:Read on tyler-north.com and eastbaymassageandlymph.com). Written to the runtime secrets vault only (runtime-secrets.tf), where External Secrets Operator syncs it for both consumers: cert-manager's DNS01 solver (Secret cloudflare-api-key) and external-dns (Secret external-dns-cloudflare, kube-system). It is no longer pushed to terraform's CI: terraform/dns is gone (tnoff/terraform#377). A bad rotation breaks certificate renewal and DNS record updates together, so verify it with the tokens/verify call and a TXT write before relying on it."
   type        = string
   sensitive   = true
 }

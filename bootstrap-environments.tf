@@ -2,7 +2,7 @@
 # GitHub Environments for applying tnoff/terraform's bootstrap/ from CI
 #
 # bootstrap/ builds the cluster foundation (namespaces, the RBAC bindings for the
-# apps/dns CI groups, the Flux install) and holds the Flux GitHub App private key.
+# apps CI groups, the Flux install) and holds the Flux GitHub App private key.
 # It is applied from CI behind two Environments, so a pull request can never reach
 # its identities or its key:
 #
