@@ -90,7 +90,9 @@ are not in that map. `runtime-secrets.tf` writes each one to the runtime secrets
 vault (`module.runtime_secrets_vault`, separate from the state-encryption vault)
 as an `oci_vault_secret`, and External Secrets Operator syncs it into the
 cluster. The vault OCID reaches `terraform` as the
-`TF_VAR_runtime_secrets_vault_ocid` Actions variable. A value that a stack and the cluster both
+`TF_VAR_runtime_secrets_vault_ocid` Actions variable, and the key that encrypts it as
+`TF_VAR_runtime_secrets_key_ocid`, for stacks that write their own values into the vault
+(tnoff/terraform#377). A value that a stack and the cluster both
 need (the hathor URL token for `infra/`) is
 written to both places from the same input.
 
