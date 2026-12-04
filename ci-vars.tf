@@ -19,6 +19,10 @@ locals {
     # The runtime secrets vault, for oci/'s eso-reader policy (tnoff/terraform#341). An OCID, not a secret.
     TF_VAR_runtime_secrets_vault_ocid = module.runtime_secrets_vault.vault.id
 
+    # The key that encrypts the runtime secrets, so stacks that write their own values into the vault
+    # (tnoff/terraform#377) can name it on an oci_vault_secret. An OCID, not a secret.
+    TF_VAR_runtime_secrets_key_ocid = module.runtime_secrets_vault.kms_key.id
+
     # The GitHub OIDC token-exchange app (tnoff/terraform#135, oidc-exchange.tf). Not
     # OCI_*-prefixed, so the terragrunt action does not export it to the job's
     # environment: the login action takes it as an input. The secret is only useful
