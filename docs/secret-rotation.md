@@ -34,10 +34,12 @@ goes through the push described here.
    the mechanism.
 3. For an operator-rotated input, `rotation-tracking.tf` replaces the matching
    `terraform_data.<name>_version` (its trigger is the sha256 of the value) and
-   so re-stamps `time_static.<name>_rotated_at`. That timestamp travels as
-   `TF_VAR_<name>_rotated_at` into the `layer-1-rotation-ledger` ConfigMap and
-   the `secret-age-tracker.tnoff/last-rotated` annotations that the
-   secret-age tracker reads. No manual bookkeeping is needed.
+   so re-stamps `time_static.<name>_rotated_at`. `runtime-secrets.tf` writes
+   that stamp to the runtime secrets vault as `rotation_<name>`, so the
+   rotation is a new secret version, and the secret-age tracker's Vault reader
+   ages it by that version's creation time. (Nothing reads the stamp's value; it is
+   written only so a rotation creates a version. The old `layer-1-rotation-ledger`
+   ConfigMap is retired.) No manual bookkeeping is needed.
 4. The workload stacks pick the new value up only when they next **apply**.
    `terraform`'s `apply.yml` runs a stack only if files under that stack's
    directory changed (or repo-wide files such as `root.hcl`, `ci/` or
