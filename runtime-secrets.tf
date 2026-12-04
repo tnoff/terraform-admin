@@ -151,6 +151,42 @@ locals {
       value       = var.discord_bot_token
       description = "Discord bot token (Secret discord-bot-token, key DISCORD_TOKEN), read by the gateway and dispatcher."
     }
+
+    # Rotation stamps for the admin-only credentials (tnoff/terraform#377). These never reach
+    # the cluster, so there is no Secret to age; the value is the time_static stamp from
+    # rotation-tracking.tf, written ONLY so that a new secret version is created when the
+    # credential rotates. The secret-age tracker's Vault reader ages every runtime secret by
+    # its current version's creation time, which replaces the layer-1-rotation-ledger
+    # ConfigMap (and with it terraform/apps' reads of the *_rotated_at CI variables). The
+    # stamp is not a secret. No ExternalSecret reads these.
+    rotation_discord_management_token = {
+      value       = time_static.discord_management_token_rotated_at.rfc3339
+      description = "Rotation stamp for Management-only Discord bot token (terraform/discord); its version time is the credential's age (secret-age tracker). No consumer."
+    }
+    rotation_gitlab_api_key = {
+      value       = time_static.gitlab_api_key_rotated_at.rfc3339
+      description = "Rotation stamp for GitLab admin PAT (terraform-admin's gitlab provider); its version time is the credential's age (secret-age tracker). No consumer."
+    }
+    rotation_ssh_public_key = {
+      value       = time_static.ssh_public_key_rotated_at.rfc3339
+      description = "Rotation stamp for OKE worker-node SSH public key; its version time is the credential's age (secret-age tracker). No consumer."
+    }
+    rotation_ci_app_private_key = {
+      value       = time_static.ci_app_private_key_rotated_at.rfc3339
+      description = "Rotation stamp for tnoff-ci GitHub App private key; its version time is the credential's age (secret-age tracker). No consumer."
+    }
+    rotation_changelog_app_private_key = {
+      value       = time_static.changelog_app_private_key_rotated_at.rfc3339
+      description = "Rotation stamp for Changelog GitHub App private key; its version time is the credential's age (secret-age tracker). No consumer."
+    }
+    rotation_terraform_app_private_key = {
+      value       = time_static.terraform_app_private_key_rotated_at.rfc3339
+      description = "Rotation stamp for tnoff-terraform GitHub App private key; its version time is the credential's age (secret-age tracker). No consumer."
+    }
+    rotation_oidc_exchange_client_secret = {
+      value       = time_static.oidc_exchange_client_secret_rotated_at.rfc3339
+      description = "Rotation stamp for GitHub OIDC token-exchange app client secret; its version time is the credential's age (secret-age tracker). No consumer."
+    }
   }
 }
 
