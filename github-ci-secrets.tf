@@ -16,8 +16,7 @@
 #                       name, so as a secret it would mask that word, repo
 #                       names included, everywhere in the logs
 #   ci_app_id / client_id  visible to anyone who can see the App
-#   *_rotated_at        apply timestamps, and the ones apps/ reads to compute
-#                       secret ages -- see project_secret_age_tracking
+#   *_rotated_at        apply timestamps (the flux App key's, on the bootstrap Environments)
 #
 # Keeping those as variables is not cosmetic: GitHub redacts every occurrence
 # of a secret value in logs, so making a 7-character App ID a secret would
@@ -36,13 +35,6 @@ locals {
     "TF_VAR_ci_app_client_id",
     "TF_VAR_changelog_app_id",
     "TF_VAR_changelog_app_client_id",
-    "TF_VAR_discord_management_token_rotated_at",
-    "TF_VAR_gitlab_api_key_rotated_at",
-    "TF_VAR_ssh_public_key_rotated_at",
-    "TF_VAR_ci_app_private_key_rotated_at",
-    "TF_VAR_changelog_app_private_key_rotated_at",
-    "TF_VAR_terraform_app_private_key_rotated_at",
-    "TF_VAR_oidc_exchange_client_secret_rotated_at",
     "TF_VAR_gitlab_ci_service_account_id",
   ]
 

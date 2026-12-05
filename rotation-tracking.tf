@@ -12,9 +12,9 @@
 # These timestamps are written to the runtime secrets vault as
 # `rotation_<name>` (runtime-secrets.tf): a rotation is a new secret version,
 # and the secret-age tracker's Vault reader ages it by that version's creation
-# time. They also still flow into the `terraform` repo's CI/CD variables as
-# TF_VAR_<name>_rotated_at until terraform/apps (the `layer-1-rotation-ledger`
-# ConfigMap) stops reading them (tnoff/terraform#377), after which ci-vars.tf drops them.
+# time. They are not pushed to CI any more (tnoff/terraform#377: terraform/apps and its
+# `layer-1-rotation-ledger` ConfigMap are gone); only the flux App key's stamp still is,
+# for bootstrap/'s annotation.
 #
 # Replaces the operator-maintained `var.layer1_rotation_dates` map —
 # rotation tracking is now automatic from the operator's perspective:

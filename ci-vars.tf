@@ -78,17 +78,6 @@ locals {
     TF_VAR_gitlab_api_key                = var.gitlab_api_key
     TF_VAR_gitlab_ci_service_account_id  = var.gitlab_ci_service_account_id
     TF_VAR_ssh_public_key                = var.ssh_public_key
-
-    # See admin_secrets_bundle for the rationale on the rotated_at
-    # values — same source, different consumer (CI vs local .envrc).
-    TF_VAR_discord_management_token_rotated_at    = time_static.discord_management_token_rotated_at.rfc3339
-    TF_VAR_gitlab_api_key_rotated_at              = time_static.gitlab_api_key_rotated_at.rfc3339
-    TF_VAR_ssh_public_key_rotated_at              = time_static.ssh_public_key_rotated_at.rfc3339
-    TF_VAR_ci_app_private_key_rotated_at          = time_static.ci_app_private_key_rotated_at.rfc3339
-    TF_VAR_changelog_app_private_key_rotated_at   = time_static.changelog_app_private_key_rotated_at.rfc3339
-    TF_VAR_terraform_app_private_key_rotated_at   = time_static.terraform_app_private_key_rotated_at.rfc3339
-    TF_VAR_oidc_exchange_client_secret_rotated_at = time_static.oidc_exchange_client_secret_rotated_at.rfc3339
-
   }
 
 
