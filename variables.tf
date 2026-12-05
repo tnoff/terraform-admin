@@ -36,8 +36,7 @@ variable "state_bucket_prefix" {
 variable "workspaces" {
   description = "List of workspace names to create state buckets for (admin state stays local)"
   type        = list(string)
-  # Order mirrors the apply layering (oci/infra foundation -> bootstrap ->
-  # apps). `bootstrap` is the cluster-foundation stack (terraform/bootstrap),
+  # Order mirrors the apply layering (oci/infra foundation -> bootstrap). `bootstrap` is the cluster-foundation stack (terraform/bootstrap),
   # applied from CI on `main` behind the bootstrap Environments (and locally for
   # a first bring-up) — its backend is terraform-state-bootstrap, and
   # this list also drives the objectstorage KMS-use policy below.
@@ -53,11 +52,16 @@ variable "workspaces" {
   # the Cloudflare records). Applying this destroys terraform-state-dns, which keeps every
   # object version (versioning is on), so empty it first or the bucket delete fails.
   #
+  # `apps` removed 2026-12-05: terraform/apps was deleted (tnoff/terraform#377; External Secrets
+  # Operator renders the Secrets, and bootstrap/ owns ESO's reader key). Applying this destroys
+  # terraform-state-apps, which keeps every object version (versioning is on), so empty it first
+  # or the bucket delete fails. Its state holds no resources.
+  #
   # `trust` (2026-11-24) holds the identity-propagation trusts (GitHub and the in-cluster
   # ServiceAccount one) and the in-cluster token-exchange app. It is its own stack because the
   # PR plan identity cannot read a trust (see tnoff/terraform oci/federation-stacks.tf), so its
   # PR plans run without a refresh; keeping that to one small state keeps the cost small.
-  default = ["discord", "infra", "oci", "bootstrap", "apps", "trust"]
+  default = ["discord", "infra", "oci", "bootstrap", "trust"]
 }
 
 variable "runtime_secrets_vault_name" {
