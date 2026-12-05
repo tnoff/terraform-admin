@@ -95,18 +95,8 @@ locals {
     # credential like every other long-lived secret.
     TF_VAR_flux_app_private_key_rotated_at = time_static.flux_app_private_key_rotated_at.rfc3339
 
-    # Auto-captured rotation timestamps — see rotation-tracking.tf.
-    # Each `time_static.<var>_rotated_at.rfc3339` is fresh when the
-    # underlying tfvar value's sha256 changes, and pinned otherwise.
-    # The apps/ stack reads these and writes the
-    # `layer-1-rotation-ledger` ConfigMap from them.
-    TF_VAR_discord_management_token_rotated_at    = time_static.discord_management_token_rotated_at.rfc3339
-    TF_VAR_gitlab_api_key_rotated_at              = time_static.gitlab_api_key_rotated_at.rfc3339
-    TF_VAR_ssh_public_key_rotated_at              = time_static.ssh_public_key_rotated_at.rfc3339
-    TF_VAR_ci_app_private_key_rotated_at          = time_static.ci_app_private_key_rotated_at.rfc3339
-    TF_VAR_changelog_app_private_key_rotated_at   = time_static.changelog_app_private_key_rotated_at.rfc3339
-    TF_VAR_terraform_app_private_key_rotated_at   = time_static.terraform_app_private_key_rotated_at.rfc3339
-    TF_VAR_oidc_exchange_client_secret_rotated_at = time_static.oidc_exchange_client_secret_rotated_at.rfc3339
+    # The other admin credentials' rotation stamps (rotation-tracking.tf) are no longer exported:
+    # they are written to the runtime vault as rotation_<name> (runtime-secrets.tf).
 
   }
 }
