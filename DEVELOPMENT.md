@@ -16,47 +16,67 @@
 All inputs (see
 [variables.tf](https://github.com/tnoff/terraform-admin/blob/main/variables.tf))
 are passed as `TF_VAR_*` environment variables (a gitignored `terraform.tfvars`
-also works, but leaves plaintext on disk). The usual pattern is a
-gpg-encrypted file outside the repo, decrypted straight into the shell so the
-plaintext never touches disk:
+also works, but leaves plaintext on disk). `bin/tf` loads them from KeePass into
+the process environment, so the plaintext never touches disk. Nothing is checked
+in; every secret lives only in KeePass, your environment and the state file.
 
-```bash
-source <(gpg -d ~/.local/state/terraform-admin/.terraform-secrets.sh.gpg)
-terraform plan
+### KeePass layout
+
+Everything is under one group (`TF_KEEPASS_BASE`, default
+`Tyler/Tech/terraform-creds`), one entry per value, with the value in the
+**Password** field:
+
+```
+<base>/
+  inputs/<folder>/<variable_name>    one per TF_VAR_*
+  restic/repository-password        restic repository password
 ```
 
-The decrypted file consists of `export TF_VAR_...` lines, so no `set -a` is
-needed. To create or edit it, decrypt to a tmpfs path such as `/dev/shm`, edit,
-re-encrypt with `gpg --symmetric --cipher-algo AES256 -o ….gpg`, and `shred -u`
-the temporary file. Nothing is checked in; every secret lives only in your
-environment, the state file and that encrypted file.
+[bin/tf-inputs](https://github.com/tnoff/terraform-admin/blob/main/bin/tf-inputs)
+lists every `<folder>/<variable_name>` and is the checklist for creating the
+entries (names only, no values). It must stay in sync with `variables.tf`: add a
+line when you add a variable without a default. A `?` prefix marks an input that
+has a default, so a missing entry is skipped.
 
-### Updating the secrets file
+Entry titles must be the exact variable name; `bin/tf` exports the Password field as
+`TF_VAR_<title>`. Values are single-line (the PEMs and cookies are already
+base64 inputs).
 
-Full cycle: decrypt to tmpfs, edit, re-encrypt to a `.new` file, swap it in and
-shred the plaintext. Encrypting to `.new` first means a failed run or mistyped
-passphrase cannot clobber the existing file.
+### Running with KeePass
+
+```bash
+export TF_KEEPASS_DB=~/path/to/passwords.kdbx
+export TF_KEEPASS_KEYFILE=~/path/to/keyfile      # if the database uses one
+bin/tf --check-keepass                            # every entry present? runs nothing
+bin/tf plan
+```
+
+`bin/tf` asks for the master password once per run (read from the terminal, kept
+only in a shell variable, passed to `keepassxc-cli` on stdin). Because it needs
+that prompt, it cannot run unattended. If the database has a keyfile and no
+password, set `TF_KEEPASS_NO_PASSWORD=1`. All missing entries are reported
+together. The restic password is read before terraform starts, so a bad entry
+fails the run before an apply changes anything.
+
+### Legacy gpg file
+
+Until a plan has been confirmed clean from KeePass, the old gpg-symmetric file
+still works: `TF_SECRETS_BACKEND=gpg bin/tf plan` sources
+`~/.local/state/terraform-admin/.terraform-secrets.sh.gpg` (override with
+`TF_SECRETS_GPG`) and the restic password from `~/.config/restic/pass`. To edit
+that file, decrypt to tmpfs, edit, re-encrypt to a `.new` file, swap it in and
+shred the plaintext, so a failed run or mistyped passphrase cannot clobber the
+existing file:
 
 ```bash
 SECRETS=~/.local/state/terraform-admin/.terraform-secrets.sh.gpg
 PLAIN=/dev/shm/terraform-secrets.sh
-
-# 1. decrypt to tmpfs (plaintext never touches disk)
 (umask 077; gpg --decrypt -o "$PLAIN" "$SECRETS")
-
-# 2. edit the `export TF_VAR_...` lines
 "${EDITOR:-vi}" "$PLAIN"
-
-# 3. re-encrypt to a temporary file, 4. replace the original, 5. shred plaintext
 gpg --symmetric --cipher-algo AES256 -o "$SECRETS.new" "$PLAIN" &&
   mv "$SECRETS.new" "$SECRETS" &&
   shred -u "$PLAIN"
 ```
-
-Use the same passphrase `bin/tf` expects. Before shredding, you can check the
-new file with `gpg -d "$SECRETS.new" >/dev/null` (it prompts and exits non-zero
-on a wrong passphrase). To start from a fresh plaintext file instead of editing,
-skip steps 1 and 2 and point `$PLAIN` at that file.
 
 ## Terraform commands
 
@@ -74,16 +94,18 @@ encrypted target. After every apply (which changes the state and rewrites
 `generated-output/`), snapshot it with restic:
 
 ```bash
-export RESTIC_REPOSITORY=<your restic repo> RESTIC_PASSWORD_FILE=~/.config/restic/pass
-restic backup ~/.local/state/terraform-admin
+export RESTIC_REPOSITORY=<your restic repo>
+restic backup ~/.local/state/terraform-admin   # prompts for the password
 ```
 
-`bin/tf` does both steps: it decrypts the inputs into the environment, runs
+`bin/tf` does both steps: it loads the inputs into the environment, runs
 `terraform` with your arguments, and snapshots the state directory with restic
 after any command that can change state (`apply`, `destroy`, `import`,
 `state mv|rm|push`, ...), even if terraform fails part-way. It reads the restic
 repository from `RESTIC_REPOSITORY` or `~/.config/restic/repository` and the
-password from `~/.config/restic/pass`. Set `TF_NO_SECRETS=1` for state/output
+password from KeePass (`<base>/restic/repository-password`). If `RESTIC_PASSWORD`,
+`RESTIC_PASSWORD_FILE` or `RESTIC_PASSWORD_COMMAND` is already set, that is used
+instead. Set `TF_NO_SECRETS=1` for state/output
 commands that need no inputs, or `TF_NO_BACKUP=1` to skip the snapshot.
 
 ```bash
@@ -97,15 +119,15 @@ bin/tf apply
 only the snapshot afterwards failed. The state **has** changed and is **not** backed up yet. Do not re-run
 `apply` to redo the backup; fix restic and snapshot by hand. `bin/tf` prints the cause just above that line:
 
-- `restic not installed`, `no RESTIC_REPOSITORY ...` or `restic password file ... missing`: a setup problem;
+- `restic not installed` or `no RESTIC_REPOSITORY ...`: a setup problem;
   fix it (see the settings above) and snapshot by hand.
 - `repository is already locked` / `the unlock command can be used to remove stale locks`: an earlier restic
   run (an interrupted backup or prune, a timer, another terminal) left a lock behind.
 
-For the lock, with the same settings `bin/tf` uses:
+For the lock, with the same settings `bin/tf` uses (`RESTIC_PASSWORD` is prompted
+for if unset):
 
 ```bash
-export RESTIC_PASSWORD_FILE=~/.config/restic/pass
 export RESTIC_REPOSITORY="$(cat ~/.config/restic/repository)"
 
 pgrep -a restic        # a restic that is really running owns the lock: wait for it
