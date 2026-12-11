@@ -6,7 +6,8 @@
 # as TF_VAR_<variable_name>. A leading "?" marks an input that has a default in
 # variables.tf, so a missing entry is skipped instead of being an error.
 #
-# Contains names only, never values. Keep in sync with variables.tf: every
+# Contains names only, never values. Keep in sync with the variable blocks in the
+# root .tf files (not only variables.tf; human-lockout.tf has one): every
 # variable without a default belongs here.
 
 oci/oci_tenancy_ocid
@@ -67,3 +68,4 @@ apis/bart_api_key
 apis/five11_api_key
 
 misc/ssh_public_key
+misc/domain_human_user_name

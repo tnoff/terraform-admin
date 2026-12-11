@@ -34,7 +34,7 @@ Everything is under one group (`TF_KEEPASS_BASE`, default
 
 [bin/tf-inputs](https://github.com/tnoff/terraform-admin/blob/main/bin/tf-inputs)
 lists every `<folder>/<variable_name>` and is the checklist for creating the
-entries (names only, no values). It must stay in sync with `variables.tf`: add a
+entries (names only, no values). It must stay in sync with the `variable` blocks in the root `.tf` files (`variables.tf` and `human-lockout.tf`): add a
 line when you add a variable without a default. A `?` prefix marks an input that
 has a default, so a missing entry is skipped.
 
