@@ -1,28 +1,46 @@
 #!/usr/bin/env bash
 # Local wrapper for running terraform in this stack.
 #
-# - Loads the TF_VAR_* inputs from a gpg-encrypted file straight into the
-#   environment, so the plaintext never touches disk.
+# - Loads the TF_VAR_* inputs straight into the environment, so the plaintext
+#   never touches disk. By default they come from KeePass (bin/tf-inputs lists
+#   them); the old gpg-encrypted file is still available with
+#   TF_SECRETS_BACKEND=gpg until a plan has been confirmed clean from KeePass.
 # - After any command that can change state, snapshots the state directory with
 #   restic (client-side encrypted), even if terraform failed part-way.
 #
 # Usage: bin/tf plan | bin/tf apply | bin/tf state list ...
+#        bin/tf --check-keepass   verify every KeePass entry exists, run nothing
 #
-# Environment (all optional):
-#   TF_SECRETS_GPG   encrypted inputs file
-#                    (default: ~/.local/state/terraform-admin/.terraform-secrets.sh.gpg)
-#   TF_NO_SECRETS=1  skip loading the inputs (for state/output commands)
-#   TF_NO_BACKUP=1   skip the restic snapshot
-#   RESTIC_REPOSITORY / RESTIC_PASSWORD_FILE
-#                    restic settings. If unset, the repository path is read from
-#                    ~/.config/restic/repository and the password from
-#                    ~/.config/restic/pass.
+# Environment (all optional unless noted):
+#   TF_SECRETS_BACKEND  keepass (default) or gpg (legacy)
+#   TF_KEEPASS_DB       path to the .kdbx (required for the keepass backend)
+#   TF_KEEPASS_KEYFILE  keyfile for the database, if it has one
+#   TF_KEEPASS_NO_PASSWORD=1
+#                       the database has a keyfile but no password
+#   TF_KEEPASS_BASE     KeePass group holding the entries
+#                       (default: Tyler/Tech/terraform-creds)
+#   TF_SECRETS_GPG      gpg backend only: encrypted inputs file
+#                       (default: ~/.local/state/terraform-admin/.terraform-secrets.sh.gpg)
+#   TF_NO_SECRETS=1     skip loading the inputs (for state/output commands)
+#   TF_NO_BACKUP=1      skip the restic snapshot
+#   RESTIC_REPOSITORY   restic repository. If unset, read from
+#                       ~/.config/restic/repository.
+#   RESTIC_PASSWORD, RESTIC_PASSWORD_FILE, RESTIC_PASSWORD_COMMAND
+#                       if any is already set it is used as is. Otherwise the
+#                       keepass backend reads $TF_KEEPASS_BASE/restic/repository-password
+#                       and the gpg backend reads ~/.config/restic/pass.
 set -euo pipefail
 
 STATE_DIR="${HOME}/.local/state/terraform-admin"
 SECRETS_GPG="${TF_SECRETS_GPG:-${STATE_DIR}/.terraform-secrets.sh.gpg}"
 RESTIC_CONF="${XDG_CONFIG_HOME:-${HOME}/.config}/restic"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BACKEND="${TF_SECRETS_BACKEND:-keepass}"
+KP_DB="${TF_KEEPASS_DB:-}"
+KP_KEYFILE="${TF_KEEPASS_KEYFILE:-}"
+KP_BASE="${TF_KEEPASS_BASE:-Tyler/Tech/terraform-creds}"
+KP_BASE="${KP_BASE%/}"
+MANIFEST="${REPO_ROOT}/bin/tf-inputs"
 
 die() { echo "tf: $*" >&2; exit 1; }
 
@@ -36,25 +54,131 @@ mutating() {
   return 1
 }
 
+# --- KeePass -----------------------------------------------------------------
+# The master password is read once and kept in a shell variable (never exported,
+# never on a command line); each keepassxc-cli call gets it on stdin.
+
+restic_creds_preset() {
+  [[ -n "${RESTIC_PASSWORD:-}${RESTIC_PASSWORD_FILE:-}${RESTIC_PASSWORD_COMMAND:-}" ]]
+}
+
+kp_unlock() {
+  command -v keepassxc-cli >/dev/null || die "keepassxc-cli not installed"
+  [[ -n "${KP_DB}" ]] || die "TF_KEEPASS_DB is not set (path to the .kdbx)"
+  [[ -r "${KP_DB}" ]] || die "KeePass database ${KP_DB} not readable"
+  if [[ -n "${KP_KEYFILE}" && ! -r "${KP_KEYFILE}" ]]; then
+    die "KeePass keyfile ${KP_KEYFILE} not readable"
+  fi
+  if [[ -z "${TF_KEEPASS_NO_PASSWORD:-}" && -z "${KP_PW+x}" ]]; then
+    { : </dev/tty; } 2>/dev/null || die "no terminal to prompt for the KeePass password"
+    read -rs -p "KeePass master password: " KP_PW </dev/tty || die "no password given"
+    echo >&2
+  fi
+  # One call that shows keepassxc-cli's own error (wrong password, bad keyfile).
+  kp_cli ls "${KP_DB}" "${KP_BASE}" >/dev/null || die "could not open ${KP_DB} at ${KP_BASE}"
+}
+
+# kp_cli <subcommand> <args...>: the database and keyfile options are added here.
+kp_cli() {
+  local sub="$1"; shift
+  local -a opts=()
+  [[ -n "${KP_KEYFILE}" ]] && opts+=(-k "${KP_KEYFILE}")
+  if [[ -n "${TF_KEEPASS_NO_PASSWORD:-}" ]]; then
+    opts+=(--no-password)
+    keepassxc-cli "${sub}" "${opts[@]}" "$@" </dev/null
+  else
+    printf '%s\n' "${KP_PW}" | keepassxc-cli "${sub}" "${opts[@]}" "$@"
+  fi
+}
+
+# kp_password <path under the base>: print the entry's Password field.
+kp_password() {
+  kp_cli show -s -a Password "${KP_DB}" "${KP_BASE}/$1" 2>/dev/null
+}
+
+# Walk the manifest. With "export" set, each value becomes TF_VAR_<name> in this
+# shell; otherwise entries are only checked. Every missing entry is reported
+# together, so the first run does not turn into one fix per attempt.
+kp_inputs() {
+  local mode="$1" line optional name val
+  local -a missing=()
+  [[ -r "${MANIFEST}" ]] || die "${MANIFEST} not found"
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    line="${line//[[:space:]]/}"
+    [[ -n "${line}" ]] || continue
+    optional=
+    if [[ "${line}" == \?* ]]; then optional=1; line="${line#\?}"; fi
+    name="${line##*/}"
+    if val="$(kp_password "inputs/${line}")"; then
+      [[ "${mode}" == export ]] && export "TF_VAR_${name}=${val}"
+    elif [[ -z "${optional}" ]]; then
+      missing+=("${KP_BASE}/inputs/${line}")
+    fi
+  done <"${MANIFEST}"
+  if ((${#missing[@]})); then
+    printf 'tf: missing KeePass entries:\n' >&2
+    printf '  %s\n' "${missing[@]}" >&2
+    die "${#missing[@]} input(s) not found in ${KP_DB}"
+  fi
+}
+
+kp_restic_password() {
+  RESTIC_PASSWORD="$(kp_password restic/repository-password)" ||
+    die "no entry ${KP_BASE}/restic/repository-password in ${KP_DB}"
+  export RESTIC_PASSWORD
+}
+
 backup() {
   command -v restic >/dev/null || die "restic not installed; state NOT backed up"
-  export RESTIC_PASSWORD_FILE="${RESTIC_PASSWORD_FILE:-${RESTIC_CONF}/pass}"
+  if [[ "${BACKEND}" == gpg ]] && ! restic_creds_preset; then
+    export RESTIC_PASSWORD_FILE="${RESTIC_CONF}/pass"
+  fi
   if [[ -z "${RESTIC_REPOSITORY:-}" ]]; then
     [[ -r "${RESTIC_CONF}/repository" ]] || die "no RESTIC_REPOSITORY and no ${RESTIC_CONF}/repository; state NOT backed up"
     RESTIC_REPOSITORY="$(<"${RESTIC_CONF}/repository")"
     export RESTIC_REPOSITORY
   fi
-  [[ -r "${RESTIC_PASSWORD_FILE}" ]] || die "restic password file ${RESTIC_PASSWORD_FILE} missing; state NOT backed up"
+  if [[ -n "${RESTIC_PASSWORD_FILE:-}" && ! -r "${RESTIC_PASSWORD_FILE}" ]]; then
+    die "restic password file ${RESTIC_PASSWORD_FILE} missing; state NOT backed up"
+  fi
   echo "tf: backing up ${STATE_DIR}" >&2
   restic backup --tag terraform-admin --quiet "${STATE_DIR}"
   restic forget --tag terraform-admin --keep-last 20 --prune --quiet
 }
 
+case "${BACKEND}" in keepass|gpg) ;; *) die "TF_SECRETS_BACKEND must be keepass or gpg" ;; esac
+
+if [[ "${1:-}" == "--check-keepass" ]]; then
+  [[ "${BACKEND}" == keepass ]] || die "--check-keepass needs TF_SECRETS_BACKEND=keepass"
+  kp_unlock
+  kp_inputs check
+  kp_password restic/repository-password >/dev/null ||
+    die "no entry ${KP_BASE}/restic/repository-password in ${KP_DB}"
+  echo "tf: all KeePass entries present" >&2
+  exit 0
+fi
+
 [[ -d "${STATE_DIR}" ]] || die "state directory ${STATE_DIR} not found"
 [[ "$(terraform -chdir="${REPO_ROOT}" state list 2>/dev/null | wc -l)" -gt 0 ]] ||
   die "terraform sees an empty state; refusing to run (wrong state path?)"
 
-if [[ -z "${TF_NO_SECRETS:-}" ]]; then
+# Work out what is needed from KeePass before terraform runs: a restic password
+# that cannot be read must fail now, not after an apply has changed the state.
+need_inputs='' need_restic=''
+[[ -z "${TF_NO_SECRETS:-}" ]] && need_inputs=1
+if [[ -z "${TF_NO_BACKUP:-}" ]] && mutating "$@" && ! restic_creds_preset; then
+  [[ "${BACKEND}" == keepass ]] && need_restic=1
+fi
+
+if [[ "${BACKEND}" == keepass ]]; then
+  if [[ -n "${need_inputs}${need_restic}" ]]; then
+    kp_unlock
+    [[ -n "${need_inputs}" ]] && kp_inputs export
+    [[ -n "${need_restic}" ]] && kp_restic_password
+    unset KP_PW
+  fi
+elif [[ -n "${need_inputs}" ]]; then
   [[ -r "${SECRETS_GPG}" ]] || die "encrypted inputs ${SECRETS_GPG} not found"
   # shellcheck disable=SC1090
   source <(gpg --quiet --decrypt "${SECRETS_GPG}") || die "could not decrypt ${SECRETS_GPG}"

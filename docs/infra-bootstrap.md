@@ -101,8 +101,8 @@ same values, plus `OCI_PRIVATE_KEY_PATH` pointing at the PEM on disk. Symlink it
 into the workload repo so direnv loads it:
 
 ```bash
-ln -s ~/Code/terraform-admin/generated-output/.envrc ~/Code/terraform/.envrc
-cd ~/Code/terraform && direnv allow
+ln -s <terraform-admin checkout>/generated-output/.envrc <terraform checkout>/.envrc
+cd <terraform checkout> && direnv allow
 ```
 
 Never edit the CI secrets or variables for `tnoff/terraform` by hand; the next

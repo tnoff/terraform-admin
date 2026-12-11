@@ -1,0 +1,71 @@
+# TF_VAR_* inputs that bin/tf loads from KeePass.
+#
+# One per line: <folder>/<variable_name>. The KeePass entry is
+#   $TF_KEEPASS_BASE/inputs/<folder>/<variable_name>
+# (default base: Tyler/Tech/terraform-creds) and its Password field is exported
+# as TF_VAR_<variable_name>. A leading "?" marks an input that has a default in
+# variables.tf, so a missing entry is skipped instead of being an error.
+#
+# Contains names only, never values. Keep in sync with the variable blocks in the
+# root .tf files (not only variables.tf; human-lockout.tf has one): every
+# variable without a default belongs here.
+
+oci/oci_tenancy_ocid
+
+cloudflare/cloudflare_api_token
+cloudflare/cloudflare_account_id
+
+gitlab/gitlab_api_key
+gitlab/gitlab_ci_service_account_id
+
+github-apps/terraform_app_id
+github-apps/terraform_app_installation_id
+github-apps/terraform_app_private_key_b64
+github-apps/flux_app_id
+github-apps/flux_app_installation_id
+github-apps/flux_app_private_key_b64
+github-apps/backstage_app_id
+github-apps/backstage_app_client_id
+github-apps/backstage_app_private_key_b64
+github-apps/backstage_mcp_token
+github-apps/public_probe_dispatcher_app_id
+github-apps/public_probe_dispatcher_app_private_key_b64
+?github-apps/ci_app_id
+github-apps/ci_app_client_id
+github-apps/ci_app_private_key_b64
+github-apps/changelog_app_id
+github-apps/changelog_app_client_id
+github-apps/changelog_app_private_key_b64
+
+discord/discord_bot_token
+discord/discord_management_token
+discord/discord_spotify_client_id
+discord/discord_spotify_client_secret
+discord/discord_youtube_api_key
+discord/discord_vpn_addresses
+discord/discord_vpn_private_key
+
+hathor/hathor_vpn_private_key
+hathor/hathor_vpn_addresses
+hathor/hathor_vpn_server_hostnames
+hathor/hathor_url_token
+hathor/hathor_google_api_key
+hathor/hathor_twitch_client_id
+hathor/hathor_twitch_client_secret
+hathor/hathor_youtube_cookies_b64
+
+eastbay/eastbay_contact_email
+eastbay/eastbay_contact_number
+eastbay/eastbay_email_host_user
+eastbay/eastbay_email_host_password
+eastbay/eastbay_flask_secret_key
+
+grafana/grafana_admin_user
+grafana/grafana_admin_password
+
+apis/openweather_api_key
+apis/bart_api_key
+apis/five11_api_key
+
+misc/ssh_public_key
+misc/domain_human_user_name

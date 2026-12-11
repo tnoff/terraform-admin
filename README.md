@@ -52,16 +52,18 @@ secrets and variables pushed by this stack; local runs source the generated
 `.envrc`:
 
 ```sh
-ln -s ~/Code/terraform-admin/generated-output/.envrc ~/Code/terraform/.envrc
-cd ~/Code/terraform && direnv allow
+ln -s <terraform-admin checkout>/generated-output/.envrc <terraform checkout>/.envrc
+cd <terraform checkout> && direnv allow
 ```
 
-(or `set -a; . ~/Code/terraform-admin/generated-output/.envrc; set +a` per
+(or `set -a; . <terraform-admin checkout>/generated-output/.envrc; set +a` per
 shell).
 
 ## Prerequisites
 
 - Terraform `~> 1.9` and Docker (for the pre-commit hooks)
+- `keepassxc-cli` and a KeePass database holding the inputs and restic password
+  (layout in [DEVELOPMENT.md](DEVELOPMENT.md#keepass-layout))
 - OCI CLI configured at `~/.oci/config` with a profile that can create IAM
   users, KMS vaults and Object Storage buckets in the tenancy
 - A GitLab personal access token with `api` scope (`gitlab_api_key`)
@@ -72,14 +74,14 @@ shell).
 
 ## Usage
 
-Inputs are `TF_VAR_*` environment variables (no checked-in tfvars); see
-[DEVELOPMENT.md](DEVELOPMENT.md#inputs). `variables.tf` is the complete,
-current list of inputs.
+Inputs are `TF_VAR_*` environment variables (no checked-in tfvars) that
+`bin/tf` loads from KeePass; see [DEVELOPMENT.md](DEVELOPMENT.md#inputs).
+`variables.tf` is the complete, current list of inputs.
 
 ```bash
-terraform init
-terraform plan
-terraform apply
+bin/tf init
+bin/tf plan
+bin/tf apply
 ```
 
 After apply, `generated-output/.envrc` and
@@ -96,14 +98,15 @@ To rotate a credential, see [secret-rotation.md](https://github.com/tnoff/terraf
   target for it as you would those credentials: prefer an encrypted target
   (git-crypt, restic, an encrypted volume) over a general-purpose sync. Relaxing
   this is acceptable only for a personal, single-user tenancy.
-- Local layout: the state lives in a real `0700` directory,
-  `~/.local/state/terraform-admin/`, never in a synced folder. The `TF_VAR_*`
-  inputs are kept there only as a `gpg --symmetric` file
-  (`.terraform-secrets.sh.gpg`) and loaded with
-  `source <(gpg -d …)`, so the plaintext never touches disk. The off-box copy is a
-  [restic](https://restic.net) repository (client-side encryption), so a sync
-  provider only ever holds ciphertext. The restic password and the gpg passphrase
-  live in a password manager, not in the sync folder.
+- Local layout: the state lives in a real `0700` directory
+  outside the repo (path in `provider.tf`), never in a synced folder. The `TF_VAR_*`
+  inputs and the restic password are kept in KeePass and loaded into the
+  environment by `bin/tf` (one master-password prompt per run), so the plaintext
+  never touches disk. The `.kdbx` is now the one thing that cannot be lost: back
+  it up together with its keyfile, and keep a break-glass copy elsewhere. The
+  off-box state copy is a [restic](https://restic.net) repository (client-side
+  encryption), so a sync provider only ever holds ciphertext. The legacy gpg
+  inputs file is still read with `TF_SECRETS_BACKEND=gpg` until it is retired.
 - `generated-output/` (the `.envrc` and PEMs this stack writes) is gitignored but
   is still plaintext on the local disk; full-disk encryption is the control for
   it.
