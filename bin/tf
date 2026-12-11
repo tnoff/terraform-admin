@@ -8,6 +8,11 @@
 #
 # Usage: bin/tf plan | bin/tf apply | bin/tf state list ...
 #        bin/tf --check-keepass   verify every KeePass entry exists, run nothing
+#        bin/tf --sync-keepass    copy the generated .envrc and PEMs from the
+#                                 terraform outputs into KeePass, run nothing else
+#
+# After a successful `apply`, the generated files are synced into KeePass
+# automatically (see bin/tf-env for how they are read back).
 #
 # Environment (all optional unless noted):
 #   TF_KEEPASS_DB       path to the .kdbx (required)
@@ -18,6 +23,7 @@
 #                       (default: Tyler/Tech/terraform-creds)
 #   TF_NO_SECRETS=1     skip loading the inputs (for state/output commands)
 #   TF_NO_BACKUP=1      skip the restic snapshot
+#   TF_NO_SYNC=1        skip the KeePass sync after apply
 #   RESTIC_REPOSITORY   restic repository. If unset, read from
 #                       ~/.config/restic/repository.
 #   RESTIC_PASSWORD, RESTIC_PASSWORD_FILE, RESTIC_PASSWORD_COMMAND
@@ -28,13 +34,11 @@ set -euo pipefail
 STATE_DIR="${HOME}/.local/state/terraform-admin"
 RESTIC_CONF="${XDG_CONFIG_HOME:-${HOME}/.config}/restic"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-KP_DB="${TF_KEEPASS_DB:-}"
-KP_KEYFILE="${TF_KEEPASS_KEYFILE:-}"
-KP_BASE="${TF_KEEPASS_BASE:-Tyler/Tech/terraform-creds}"
-KP_BASE="${KP_BASE%/}"
-MANIFEST="${REPO_ROOT}/bin/tf-inputs"
 
 die() { echo "tf: $*" >&2; exit 1; }
+
+# shellcheck source=bin/lib-keepass.sh
+source "${REPO_ROOT}/bin/lib-keepass.sh"
 
 # Commands that can change state (or the files written next to it).
 mutating() {
@@ -44,81 +48,6 @@ mutating() {
     workspace) case "${2:-}" in new|delete) return 0 ;; esac ;;
   esac
   return 1
-}
-
-# --- KeePass -----------------------------------------------------------------
-# The master password is read once and kept in a shell variable (never exported,
-# never on a command line); each keepassxc-cli call gets it on stdin.
-
-restic_creds_preset() {
-  [[ -n "${RESTIC_PASSWORD:-}${RESTIC_PASSWORD_FILE:-}${RESTIC_PASSWORD_COMMAND:-}" ]]
-}
-
-kp_unlock() {
-  command -v keepassxc-cli >/dev/null || die "keepassxc-cli not installed"
-  [[ -n "${KP_DB}" ]] || die "TF_KEEPASS_DB is not set (path to the .kdbx)"
-  [[ -r "${KP_DB}" ]] || die "KeePass database ${KP_DB} not readable"
-  if [[ -n "${KP_KEYFILE}" && ! -r "${KP_KEYFILE}" ]]; then
-    die "KeePass keyfile ${KP_KEYFILE} not readable"
-  fi
-  if [[ -z "${TF_KEEPASS_NO_PASSWORD:-}" && -z "${KP_PW+x}" ]]; then
-    { : </dev/tty; } 2>/dev/null || die "no terminal to prompt for the KeePass password"
-    read -rs -p "KeePass master password: " KP_PW </dev/tty || die "no password given"
-    echo >&2
-  fi
-  # One call that shows keepassxc-cli's own error (wrong password, bad keyfile).
-  kp_cli ls "${KP_DB}" "${KP_BASE}" >/dev/null || die "could not open ${KP_DB} at ${KP_BASE}"
-}
-
-# kp_cli <subcommand> <args...>: the database and keyfile options are added here.
-kp_cli() {
-  local sub="$1"; shift
-  local -a opts=()
-  [[ -n "${KP_KEYFILE}" ]] && opts+=(-k "${KP_KEYFILE}")
-  if [[ -n "${TF_KEEPASS_NO_PASSWORD:-}" ]]; then
-    opts+=(--no-password)
-    keepassxc-cli "${sub}" "${opts[@]}" "$@" </dev/null
-  else
-    printf '%s\n' "${KP_PW}" | keepassxc-cli "${sub}" "${opts[@]}" "$@"
-  fi
-}
-
-# kp_password <path under the base>: print the entry's Password field.
-kp_password() {
-  kp_cli show -s -a Password "${KP_DB}" "${KP_BASE}/$1" 2>/dev/null
-}
-
-# Walk the manifest. With "export" set, each value becomes TF_VAR_<name> in this
-# shell; otherwise entries are only checked. Every missing entry is reported
-# together, so the first run does not turn into one fix per attempt.
-kp_inputs() {
-  local mode="$1" line optional name val
-  local -a missing=()
-  [[ -r "${MANIFEST}" ]] || die "${MANIFEST} not found"
-  while IFS= read -r line; do
-    line="${line%%#*}"
-    line="${line//[[:space:]]/}"
-    [[ -n "${line}" ]] || continue
-    optional=
-    if [[ "${line}" == \?* ]]; then optional=1; line="${line#\?}"; fi
-    name="${line##*/}"
-    if val="$(kp_password "inputs/${line}")"; then
-      [[ "${mode}" == export ]] && export "TF_VAR_${name}=${val}"
-    elif [[ -z "${optional}" ]]; then
-      missing+=("${KP_BASE}/inputs/${line}")
-    fi
-  done <"${MANIFEST}"
-  if ((${#missing[@]})); then
-    printf 'tf: missing KeePass entries:\n' >&2
-    printf '  %s\n' "${missing[@]}" >&2
-    die "${#missing[@]} input(s) not found in ${KP_DB}"
-  fi
-}
-
-kp_restic_password() {
-  RESTIC_PASSWORD="$(kp_password restic/repository-password)" ||
-    die "no entry ${KP_BASE}/restic/repository-password in ${KP_DB}"
-  export RESTIC_PASSWORD
 }
 
 backup() {
@@ -136,6 +65,32 @@ backup() {
   restic forget --tag terraform-admin --keep-last 20 --prune --quiet
 }
 
+# Outputs holding what generated-output/ used to contain (see envrc.tf), and where
+# each lands in KeePass: <entry> <attachment name> <terraform output>.
+SYNC_ITEMS=(
+  "generated/envrc .envrc local_envrc"
+  "generated/admin-key terraform_admin_private_key.pem admin_private_key_pem"
+  "generated/mcp-readonly-key mcp_readonly_api_key.pem mcp_readonly_private_key_pem"
+  "generated/mcp-readonly-oci-config mcp_readonly_oci_config mcp_readonly_oci_config"
+)
+
+kp_sync() {
+  local item entry name output value
+  kp_shm_dir
+  trap kp_shm_cleanup EXIT
+  kp_cli mkdir -q "${KP_DB}" "${KP_BASE}/generated" >/dev/null 2>&1 || true
+  for item in "${SYNC_ITEMS[@]}"; do
+    read -r entry name output <<<"${item}"
+    value="$(terraform -chdir="${REPO_ROOT}" output -raw "${output}")" ||
+      { echo "tf: no terraform output ${output}; apply first" >&2; return 1; }
+    kp_put_attachment "${entry}" "${name}" "${value}" ||
+      { echo "tf: could not write ${KP_BASE}/${entry}" >&2; return 1; }
+    echo "tf: synced ${KP_BASE}/${entry}" >&2
+  done
+  kp_shm_cleanup
+  trap - EXIT
+}
+
 if [[ "${1:-}" == "--check-keepass" ]]; then
   kp_unlock
   kp_inputs check
@@ -149,25 +104,43 @@ fi
 [[ "$(terraform -chdir="${REPO_ROOT}" state list 2>/dev/null | wc -l)" -gt 0 ]] ||
   die "terraform sees an empty state; refusing to run (wrong state path?)"
 
+if [[ "${1:-}" == "--sync-keepass" ]]; then
+  kp_unlock
+  kp_sync
+  exit 0
+fi
+
 # Work out what is needed from KeePass before terraform runs: a restic password
 # that cannot be read must fail now, not after an apply has changed the state.
-need_inputs='' need_restic=''
+need_inputs='' need_restic='' need_sync=''
 [[ -z "${TF_NO_SECRETS:-}" ]] && need_inputs=1
+[[ "${1:-}" == apply && -z "${TF_NO_SYNC:-}" ]] && need_sync=1
 if [[ -z "${TF_NO_BACKUP:-}" ]] && mutating "$@" && ! restic_creds_preset; then
   need_restic=1
 fi
 
-if [[ -n "${need_inputs}${need_restic}" ]]; then
+if [[ -n "${need_inputs}${need_restic}${need_sync}" ]]; then
   kp_unlock
   [[ -n "${need_inputs}" ]] && kp_inputs export
   [[ -n "${need_restic}" ]] && kp_restic_password
-  unset KP_PW
+  [[ -n "${need_sync}" ]] || unset KP_PW
 fi
 
 status=0
 (cd "${REPO_ROOT}" && terraform "$@") || status=$?
 
+# A sync failure leaves the state fine; it only means KeePass is behind.
+sync_failed=''
+if [[ -n "${need_sync}" && "${status}" -eq 0 ]]; then
+  (kp_sync) || sync_failed=1
+fi
+unset KP_PW
+
 if [[ -z "${TF_NO_BACKUP:-}" ]] && mutating "$@"; then
   backup || { echo "tf: BACKUP FAILED (terraform exit ${status})" >&2; exit 1; }
+fi
+if [[ -n "${sync_failed}" ]]; then
+  echo "tf: KEEPASS SYNC FAILED; state is fine, rerun: bin/tf --sync-keepass" >&2
+  exit 1
 fi
 exit "${status}"

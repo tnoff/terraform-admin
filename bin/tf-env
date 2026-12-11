@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Run a command with the environment this stack used to write to
+# generated-output/.envrc, read from KeePass instead of a file on disk.
+#
+# Usage (from the workload repo): <path>/bin/tf-env terragrunt run --all plan
+#
+# - The .envrc and the admin PEM are the attachments `bin/tf` syncs into KeePass
+#   after every apply (generated/envrc, generated/admin-key).
+# - The PEM is written to /dev/shm for the duration of the command and shredded
+#   afterwards, even if the command fails or is interrupted.
+# - OCI_PRIVATE_KEY_PATH and TF_VAR_oci_private_key_path point at that file.
+#
+# Same KeePass settings as bin/tf (TF_KEEPASS_DB, TF_KEEPASS_KEYFILE, ...).
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+die() { echo "tf-env: $*" >&2; exit 1; }
+# shellcheck source=bin/lib-keepass.sh
+source "${REPO_ROOT}/bin/lib-keepass.sh"
+
+[[ $# -gt 0 ]] || die "usage: tf-env <command> [args...]"
+
+kp_unlock
+envrc="$(kp_get_attachment generated/envrc .envrc)" ||
+  die "no ${KP_BASE}/generated/envrc; run bin/tf --sync-keepass in this stack first"
+admin_pem="$(kp_get_attachment generated/admin-key terraform_admin_private_key.pem)" ||
+  die "no ${KP_BASE}/generated/admin-key; run bin/tf --sync-keepass in this stack first"
+unset KP_PW
+
+kp_shm_dir
+trap kp_shm_cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+(umask 077; printf '%s\n' "${admin_pem}" >"${SHM_TMP}/terraform_admin_private_key.pem")
+unset admin_pem
+
+set -a
+# shellcheck disable=SC1090
+source <(printf '%s\n' "${envrc}")
+set +a
+unset envrc
+export OCI_PRIVATE_KEY_PATH="${SHM_TMP}/terraform_admin_private_key.pem"
+export TF_VAR_oci_private_key_path="${OCI_PRIVATE_KEY_PATH}"
+
+"$@"

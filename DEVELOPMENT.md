@@ -58,6 +58,39 @@ password, set `TF_KEEPASS_NO_PASSWORD=1`. All missing entries are reported
 together. The restic password is read before terraform starts, so a bad entry
 fails the run before an apply changes anything.
 
+### Generated values (`.envrc` and PEMs)
+
+The apply generates values the workload repo needs: an `.envrc`, the admin PEM,
+the MCP read-only PEM and a `~/.oci/config` profile for it. They are sensitive
+outputs, not files. After a successful `bin/tf apply`, `bin/tf` copies each into
+KeePass as an attachment (the entries are created if missing):
+
+```
+<base>/generated/envrc                 .envrc
+<base>/generated/admin-key             terraform_admin_private_key.pem
+<base>/generated/mcp-readonly-key      mcp_readonly_api_key.pem
+<base>/generated/mcp-readonly-oci-config   mcp_readonly_oci_config
+```
+
+If the sync fails (the state is unaffected), rerun `bin/tf --sync-keepass`;
+`TF_NO_SYNC=1` skips it. Attachments go through a private directory on `/dev/shm`
+and are shredded. Close the database in KeePassXC first, or expect it to reload.
+
+Run workload-repo commands through `bin/tf-env`:
+
+```bash
+cd <terraform checkout>
+<terraform-admin checkout>/bin/tf-env terragrunt run --all plan
+```
+
+It loads the `.envrc` from KeePass, writes the admin PEM to `/dev/shm`, points
+`OCI_PRIVATE_KEY_PATH` and `TF_VAR_oci_private_key_path` at it, runs the command
+and shreds the PEM afterwards, even if the command fails. The values are copies:
+if you change an input in KeePass, apply here so the `.envrc` is regenerated.
+
+The old plaintext files are opt-in: export `TF_VAR_write_local_files=true` before
+running `bin/tf`. They are gitignored; do not commit them.
+
 ### Backing up the KeePass database
 
 The `.kdbx` holds every input and the restic password, and the state backups
@@ -87,8 +120,8 @@ terraform destroy   # tears down state buckets, IAM, KMS: only if you mean it
 State is local, at the path configured in
 [provider.tf](https://github.com/tnoff/terraform-admin/blob/main/provider.tf),
 outside the repo tree. It holds plaintext secrets, so back it up only to an
-encrypted target. After every apply (which changes the state and rewrites
-`generated-output/`), snapshot it with restic:
+encrypted target. After every apply (which changes the state and regenerates
+the values synced to KeePass), snapshot it with restic:
 
 ```bash
 export RESTIC_REPOSITORY=<your restic repo>

@@ -34,15 +34,16 @@ All in the tenancy root compartment (`state-backend.tf`, `admin-user.tf`, `mcp-r
   `terraform-state-<workspace>`. The list is the source of truth for which
   stacks have a state backend.
 - IAM user `terraform-admin`, group `terraform-administrators`, a tenancy-wide
-  manage policy, and a 4096-bit RSA API key for it (private half written to
-  `generated-output/terraform_admin_private_key.pem`).
+  manage policy, and a 4096-bit RSA API key for it (private half exposed as a
+  sensitive output and stored in KeePass by `bin/tf`).
 - A tenancy-wide read-only user and key (`mcp-readonly-bot`) for the local OCI
   MCP server.
 - The `terraform` repo itself on GitHub (`module.terraform_repo`) and the
   GitHub Actions secrets and variables its CI uses, plus the repo's frozen
   GitLab mirror project and its CI variables (a rollback path only).
-- The generated files in `generated-output/` (gitignored): the PEMs, a
-  `.envrc`, and the MCP profile.
+- Sensitive outputs for the PEMs, the `.envrc` and the MCP profile, copied into
+  KeePass by `bin/tf` after each apply. With `write_local_files` they are also
+  written to `generated-output/` (gitignored).
 
 The admin stack has **no outputs and no remote state**. Nothing reads its
 state; the handoff is only through pushed secrets and written files.
@@ -96,14 +97,18 @@ cluster. The vault OCID reaches `terraform` as the
 need (the hathor URL token for `infra/`) is
 written to both places from the same input.
 
-**Local.** The apply writes `generated-output/.envrc` with export lines for the
-same values, plus `OCI_PRIVATE_KEY_PATH` pointing at the PEM on disk. Symlink it
-into the workload repo so direnv loads it:
+**Local.** After the apply, `bin/tf` stores an `.envrc` with export lines for the
+same values in KeePass (`generated/envrc`), plus the admin PEM (`generated/admin-key`).
+Run workload commands through `bin/tf-env`, which loads that `.envrc`, writes the PEM
+to `/dev/shm` and points `OCI_PRIVATE_KEY_PATH` at it for the duration of the command:
 
 ```bash
-ln -s <terraform-admin checkout>/generated-output/.envrc <terraform checkout>/.envrc
-cd <terraform checkout> && direnv allow
+cd <terraform checkout>
+<terraform-admin checkout>/bin/tf-env terragrunt run --all plan
 ```
+
+There is no direnv symlink any more. Set `write_local_files` if you want the old
+`generated-output/.envrc` back.
 
 Never edit the CI secrets or variables for `tnoff/terraform` by hand; the next
 apply here overwrites them. The exception is this repo's own `RENOVATE_APP_*` secrets,
@@ -113,10 +118,10 @@ trust, so any `TECHDOCS_S3_*` secrets left on it are unused.)
 ## Bring-up
 
 1. Configure `~/.oci/config` with a profile that can create IAM users, vaults
-   and buckets, and export the inputs (see [DEVELOPMENT.md](DEVELOPMENT.md)).
-2. In this repo: `terraform init && terraform apply`. Inspect
-   `generated-output/`.
-3. Symlink the `.envrc` into `terraform` as above.
+   and buckets, and create the KeePass entries (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+2. In this repo: `bin/tf init && bin/tf apply`. The generated values are synced
+   into KeePass.
+3. Run `terraform` commands through `bin/tf-env` as above.
 4. In `terraform`, apply the stacks in order (`terragrunt run --all apply`).
    `apps/` and `bootstrap/` need a live bastion tunnel and the
    `oci-kms` kubeconfig context. On a fresh tenancy CI cannot sign in until the identities

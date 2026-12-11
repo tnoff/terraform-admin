@@ -27,15 +27,24 @@ resource "oci_identity_api_key" "terraform_admin" {
   key_value = tls_private_key.terraform_admin.public_key_pem
 }
 
-# PEM written to disk because the workload repo's OCI provider auths via
-# OCI_PRIVATE_KEY_PATH (env var → file path) — the .envrc below points
-# at this exact file. Provider 8.x can also take the literal PEM via
+# The workload repo's OCI provider auths via OCI_PRIVATE_KEY_PATH (env var →
+# file path). By default the PEM is only exposed as an output; `bin/tf` stores it
+# in KeePass and `bin/tf-env` writes it to /dev/shm for one run. Set
+# write_local_files to also keep the old plaintext file in generated-output/. Provider 8.x can also take the literal PEM via
 # OCI_PRIVATE_KEY, but multi-line env vars are flaky across shells; the
 # file path is single-line and bulletproof.
 resource "local_sensitive_file" "terraform_admin_private_key" {
+  count = var.write_local_files ? 1 : 0
+
   content         = tls_private_key.terraform_admin.private_key_pem
   filename        = var.terraform_admin_private_key_path
   file_permission = "0600"
+}
+
+output "admin_private_key_pem" {
+  description = "API key PEM of the terraform-admin user, synced into KeePass by bin/tf and read back by bin/tf-env"
+  value       = tls_private_key.terraform_admin.private_key_pem
+  sensitive   = true
 }
 
 # Admin group for infrastructure management
