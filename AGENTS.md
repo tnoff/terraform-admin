@@ -21,13 +21,18 @@ rather than a heredoc. A heredoc preserves the source file's line endings, and
 on CRLF systems that broke `get_env()` substitution in the workload repo's
 `root.hcl`. The current form forces LF regardless.
 
+`local.envrc_lines` excludes the two PEM-path lines (`local.envrc_path_lines`):
+the output `local_envrc` that `bin/tf` syncs into KeePass must not carry a path
+that only exists for one run. `bin/tf-env` sets `OCI_PRIVATE_KEY_PATH` itself, to a
+file in `/dev/shm`. The `generated-output/` files are opt-in (`write_local_files`)
+and use `count`, so turning the variable on or off creates or destroys them.
+
 ### `OCI_API_KEY_B64` vs `OCI_PRIVATE_KEY_PATH`
 
 The PEM travels as a single-line base64 env var (`OCI_API_KEY_B64`); multi-line
 env vars are flaky across shells. In CI the workload repo's
 `.github/actions/terragrunt` composite action decodes it to a file and exports
-`OCI_PRIVATE_KEY_PATH`. Locally, this stack writes the file and `.envrc` points
-at it. Do not use multi-line PEMs as env vars.
+`OCI_PRIVATE_KEY_PATH`. Locally, `bin/tf-env` writes it to `/dev/shm` for one command. Do not use multi-line PEMs as env vars.
 
 ### Duplicated `OCI_*` and `TF_VAR_oci_*`
 

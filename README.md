@@ -30,9 +30,10 @@ Bootstrap Terraform for the OCI tenancy that hosts everything else: the
   [how things sign in to OCI](https://github.com/tnoff/terraform/blob/main/docs/oci-authentication.md).
 - Rotation timestamps for each operator-rotated input
   (`rotation-tracking.tf`)
-- Generated files in `generated-output/` (gitignored): the admin API key PEM,
-  the MCP profile, and an `.envrc` with every environment variable the workload
-  stacks need
+- Sensitive outputs holding the admin API key PEM, the MCP profile, and an
+  `.envrc` with every environment variable the workload stacks need. After each
+  apply, `bin/tf` copies them into KeePass; `bin/tf-env` reads them back. Nothing
+  is written to `generated-output/` unless `write_local_files` is set
 
 Each credential this stack holds is catalogued as a Backstage `Resource` in
 [`catalog-info.yaml`](https://github.com/tnoff/terraform-admin/blob/main/catalog-info.yaml).
@@ -48,16 +49,14 @@ state buckets. See [Security notes](#security-notes).
 
 How the three repos fit together, and how values reach the workload repo, is in
 [infra-bootstrap.md](https://github.com/tnoff/terraform-admin/blob/main/docs/infra-bootstrap.md). In short: CI gets GitHub Actions
-secrets and variables pushed by this stack; local runs source the generated
-`.envrc`:
+secrets and variables pushed by this stack; local runs go through
+`bin/tf-env`, which loads the generated `.envrc` from KeePass and puts the admin
+PEM in `/dev/shm` for the duration of the command:
 
 ```sh
-ln -s <terraform-admin checkout>/generated-output/.envrc <terraform checkout>/.envrc
-cd <terraform checkout> && direnv allow
+cd <terraform checkout>
+<terraform-admin checkout>/bin/tf-env terragrunt run --all plan
 ```
-
-(or `set -a; . <terraform-admin checkout>/generated-output/.envrc; set +a` per
-shell).
 
 ## Prerequisites
 
@@ -84,9 +83,9 @@ bin/tf plan
 bin/tf apply
 ```
 
-After apply, `generated-output/.envrc` and
-`generated-output/terraform_admin_private_key.pem` are on disk. Both are
-sensitive; do not commit them.
+After a successful apply, `bin/tf` copies the generated `.envrc`, the admin and
+MCP read-only PEMs and the MCP profile into KeePass (`generated/` under the base
+group). If that step fails the state is fine; rerun `bin/tf --sync-keepass`.
 
 To rotate a credential, see [secret-rotation.md](https://github.com/tnoff/terraform-admin/blob/main/docs/secret-rotation.md).
 
@@ -107,9 +106,12 @@ To rotate a credential, see [secret-rotation.md](https://github.com/tnoff/terraf
   off-box state copy is a [restic](https://restic.net) repository (client-side
   encryption), so a sync provider only ever holds ciphertext. No gpg file or
   plaintext restic password file is used any more.
-- `generated-output/` (the `.envrc` and PEMs this stack writes) is gitignored but
-  is still plaintext on the local disk; full-disk encryption is the control for
-  it.
+- The generated `.envrc` and PEMs are not written to disk by default. `bin/tf`
+  stores them in KeePass; `bin/tf-env` writes the admin PEM to `/dev/shm` for one
+  command and shreds it afterwards. The MCP read-only key is the exception: the
+  OCI MCP server reads it from a file in `~/.oci/`, which is acceptable for a
+  read-only user. Setting `write_local_files` brings back the plaintext files in
+  `generated-output/` (gitignored), where full-disk encryption is the control.
 - State buckets have versioning enabled; old versions archive after 30 days and
   are deleted after 90.
 - Every state bucket is KMS-encrypted via the `terraform-state` vault; Object

@@ -115,9 +115,15 @@ variable "mcp_readonly_group_name" {
 }
 
 variable "mcp_readonly_private_key_path" {
-  description = "Path where the MCP read-only user's API key PEM will be written"
+  description = "Path where the MCP read-only user's API key PEM will be written (only when write_local_files is set)"
   type        = string
   default     = "generated-output/mcp_readonly_api_key.pem"
+}
+
+variable "write_local_files" {
+  description = "Also write the admin and MCP read-only PEMs, the MCP profile and .envrc to generated-output/ as plaintext. Off by default: the same content is exposed as sensitive outputs, `bin/tf` copies it into KeePass after every apply, and `bin/tf-env` reads it back for a single run."
+  type        = bool
+  default     = false
 }
 
 # ==============================================================================
