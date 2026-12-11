@@ -105,8 +105,8 @@ To rotate a credential, see [secret-rotation.md](https://github.com/tnoff/terraf
   never touches disk. The `.kdbx` is now the one thing that cannot be lost: back
   it up together with its keyfile, and keep a break-glass copy elsewhere. The
   off-box state copy is a [restic](https://restic.net) repository (client-side
-  encryption), so a sync provider only ever holds ciphertext. The legacy gpg
-  inputs file is still read with `TF_SECRETS_BACKEND=gpg` until it is retired.
+  encryption), so a sync provider only ever holds ciphertext. No gpg file or
+  plaintext restic password file is used any more.
 - `generated-output/` (the `.envrc` and PEMs this stack writes) is gitignored but
   is still plaintext on the local disk; full-disk encryption is the control for
   it.

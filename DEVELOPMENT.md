@@ -58,26 +58,22 @@ password, set `TF_KEEPASS_NO_PASSWORD=1`. All missing entries are reported
 together. The restic password is read before terraform starts, so a bad entry
 fails the run before an apply changes anything.
 
-### Legacy gpg file
+### Backing up the KeePass database
 
-Until a plan has been confirmed clean from KeePass, the old gpg-symmetric file
-still works: `TF_SECRETS_BACKEND=gpg bin/tf plan` sources
-`.terraform-secrets.sh.gpg` from the state directory (override the file with
-`TF_SECRETS_GPG`) and reads the restic password from the `pass` file in the restic
-config directory. To edit
-that file, decrypt to tmpfs, edit, re-encrypt to a `.new` file, swap it in and
-shred the plaintext, so a failed run or mistyped passphrase cannot clobber the
-existing file:
+The `.kdbx` holds every input and the restic password, and the state backups
+are useless without that password, so it is the one thing here that cannot be
+lost. Two things must survive together:
 
-```bash
-SECRETS=<the encrypted inputs file>
-PLAIN=/dev/shm/terraform-secrets.sh
-(umask 077; gpg --decrypt -o "$PLAIN" "$SECRETS")
-"${EDITOR:-vi}" "$PLAIN"
-gpg --symmetric --cipher-algo AES256 -o "$SECRETS.new" "$PLAIN" &&
-  mv "$SECRETS.new" "$SECRETS" &&
-  shred -u "$PLAIN"
-```
+- the database file itself, and
+- its keyfile, which is not inside the database. A copy of the `.kdbx` without
+  the keyfile (and the master password) cannot be opened.
+
+Keep the database in a synced or backed-up location, and keep a separate
+break-glass copy of the keyfile somewhere that is not the same place as the
+database: a hardware token, or a printed copy in a safe. Note where the copy is
+and who can reach it. Test a restore (open the backup copy with the backup
+keyfile and run `bin/tf --check-keepass` against it) after any change to the
+keyfile or the master password.
 
 ## Terraform commands
 
