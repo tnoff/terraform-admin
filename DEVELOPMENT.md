@@ -45,8 +45,8 @@ base64 inputs).
 ### Running with KeePass
 
 ```bash
-export TF_KEEPASS_DB=~/path/to/passwords.kdbx
-export TF_KEEPASS_KEYFILE=~/path/to/keyfile      # if the database uses one
+export TF_KEEPASS_DB=<path to the .kdbx>
+export TF_KEEPASS_KEYFILE=<path to the keyfile>   # if the database uses one
 bin/tf --check-keepass                            # every entry present? runs nothing
 bin/tf plan
 ```
@@ -62,14 +62,15 @@ fails the run before an apply changes anything.
 
 Until a plan has been confirmed clean from KeePass, the old gpg-symmetric file
 still works: `TF_SECRETS_BACKEND=gpg bin/tf plan` sources
-`~/.local/state/terraform-admin/.terraform-secrets.sh.gpg` (override with
-`TF_SECRETS_GPG`) and the restic password from `~/.config/restic/pass`. To edit
+`.terraform-secrets.sh.gpg` from the state directory (override the file with
+`TF_SECRETS_GPG`) and reads the restic password from the `pass` file in the restic
+config directory. To edit
 that file, decrypt to tmpfs, edit, re-encrypt to a `.new` file, swap it in and
 shred the plaintext, so a failed run or mistyped passphrase cannot clobber the
 existing file:
 
 ```bash
-SECRETS=~/.local/state/terraform-admin/.terraform-secrets.sh.gpg
+SECRETS=<the encrypted inputs file>
 PLAIN=/dev/shm/terraform-secrets.sh
 (umask 077; gpg --decrypt -o "$PLAIN" "$SECRETS")
 "${EDITOR:-vi}" "$PLAIN"
@@ -95,14 +96,15 @@ encrypted target. After every apply (which changes the state and rewrites
 
 ```bash
 export RESTIC_REPOSITORY=<your restic repo>
-restic backup ~/.local/state/terraform-admin   # prompts for the password
+restic backup <state directory>   # prompts for the password
 ```
 
 `bin/tf` does both steps: it loads the inputs into the environment, runs
 `terraform` with your arguments, and snapshots the state directory with restic
 after any command that can change state (`apply`, `destroy`, `import`,
 `state mv|rm|push`, ...), even if terraform fails part-way. It reads the restic
-repository from `RESTIC_REPOSITORY` or `~/.config/restic/repository` and the
+repository from `RESTIC_REPOSITORY` or the `repository` file in the restic config
+directory and the
 password from KeePass (`<base>/restic/repository-password`). If `RESTIC_PASSWORD`,
 `RESTIC_PASSWORD_FILE` or `RESTIC_PASSWORD_COMMAND` is already set, that is used
 instead. Set `TF_NO_SECRETS=1` for state/output
@@ -128,12 +130,12 @@ For the lock, with the same settings `bin/tf` uses (`RESTIC_PASSWORD` is prompte
 for if unset):
 
 ```bash
-export RESTIC_REPOSITORY="$(cat ~/.config/restic/repository)"
+export RESTIC_REPOSITORY=<your restic repo>
 
 pgrep -a restic        # a restic that is really running owns the lock: wait for it
 restic list locks      # then `restic cat lock <id>` shows the host, pid and age of one
 restic unlock          # removes stale locks only
-restic backup --tag terraform-admin ~/.local/state/terraform-admin
+restic backup --tag terraform-admin <state directory>
 restic forget --tag terraform-admin --keep-last 20 --prune
 ```
 
