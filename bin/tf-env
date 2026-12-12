@@ -27,7 +27,15 @@ admin_pem="$(kp_get_attachment generated/admin-key terraform_admin_private_key.p
   die "no ${KP_BASE}/generated/admin-key; run bin/tf --sync-keepass in this stack first"
 unset KP_PW
 
-kp_shm_dir
+# A STABLE directory, not kp_shm_dir's mktemp one: root.hcl writes OCI_PRIVATE_KEY_PATH into the
+# backend block, so a path that differs per run makes every second run against the same
+# .terragrunt-cache fail with "backend configuration has changed" (found rehearsing the Flux
+# failover, docker-apps#1786). mkdir is the lock: it fails if another tf-env holds the directory,
+# so two runs cannot shred each other's key.
+[[ -d /dev/shm && -w /dev/shm ]] || die "/dev/shm is not writable; refusing to put secrets on disk"
+SHM_TMP="/dev/shm/terraform-admin-tf-env-$(id -u)"
+(umask 077; mkdir "${SHM_TMP}" 2>/dev/null) ||
+  die "${SHM_TMP} exists: another tf-env is running, or one was killed hard. If none is running, remove that directory (it holds only the shredded-on-exit key) and retry"
 trap kp_shm_cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
