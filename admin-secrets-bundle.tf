@@ -40,6 +40,13 @@ locals {
     TF_VAR_oidc_exchange_client_id  = oci_identity_domains_app.oidc_exchange.name
     TF_VAR_oidc_exchange_domain_url = local.oidc_domain_endpoint
 
+    # The runtime secrets vault and its key, for local runs of oci/, bootstrap/, discord/ and trust/, which
+    # declare them as required variables. CI gets the same values from terraform_ci_vars as Actions variables;
+    # without them here a local apply through bin/tf-env stops at a prompt (found rehearsing the Flux failover,
+    # docker-apps#1786). OCIDs, not credentials.
+    TF_VAR_runtime_secrets_vault_ocid = module.runtime_secrets_vault.vault.id
+    TF_VAR_runtime_secrets_key_ocid   = module.runtime_secrets_vault.kms_key.id
+
     TF_VAR_cloudflare_account_id = var.cloudflare_account_id
 
     # The bot token reaches the cluster through the runtime secrets vault
