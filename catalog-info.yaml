@@ -417,6 +417,25 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Resource
 metadata:
+  name: renovate-github-app-key
+  description: >-
+    Private key of the repo-scoped Renovate GitHub App (variable
+    renovate_app_private_key_b64; the App is tnoff-renovate-admin). Installed on
+    terraform and terraform-admin only and not a ruleset bypass actor. Written to
+    terraform as the RENOVATE_APP_PRIVATE_KEY Actions secret by this stack;
+    terraform-admin's own copy is hand-set. Mints the installation token the
+    scheduled Renovate job uses to push branches and open PRs.
+spec:
+  type: credential
+  owner: group:default/admin
+  dependencyOf:
+    - component:default/github-workflows
+    - component:default/terraform
+    - component:default/terraform-admin
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
   name: gitlab-api-key
   description: >-
     GitLab personal access token for the admin user (variable gitlab_api_key). Used by
