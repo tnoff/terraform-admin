@@ -226,7 +226,7 @@ Per-App steps:
 - **`tnoff-ci`:** every repo's `CI_APP_PRIVATE_KEY` is written by
   `terraform/infra`, so land a change under `infra/` for it to re-apply.
   Neither `terraform` nor this repo holds a copy: the App is not installed on
-  either, and the one `terraform` workflow that read it (Renovate) is paused.
+  either. Renovate on both runs as the repo-scoped Renovate App instead (below).
 - **Renovate App:** the apply above updates `terraform`'s `RENOVATE_APP_PRIVATE_KEY`
   (and `RENOVATE_APP_CLIENT_ID`). `terraform-admin`'s own copy is hand-managed (the
   bootstrap stack cannot own its own repo), so set it too, from the same new key:
