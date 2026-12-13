@@ -36,6 +36,8 @@ github-apps/ci_app_private_key_b64
 github-apps/changelog_app_id
 github-apps/changelog_app_client_id
 github-apps/changelog_app_private_key_b64
+github-apps/renovate_app_client_id
+github-apps/renovate_app_private_key_b64
 
 discord/discord_bot_token
 discord/discord_management_token

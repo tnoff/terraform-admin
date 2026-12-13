@@ -202,13 +202,14 @@ Seven Apps, deliberately separate so each has its own blast radius.
 | `terraform_app_private_key_b64` | `tnoff-terraform` (repo admin) | This stack's own GitHub provider; `terraform`'s CI (`infra/` provider) |
 | `ci_app_private_key_b64` | `tnoff-ci` (Contents + Workflows write; installed on selected repos, not `terraform` or `terraform-admin`; no ruleset bypass) | `CI_APP_PRIVATE_KEY` Actions secret in every repo it is installed on |
 | `changelog_app_private_key_b64` | changelog App (Contents write only; the only ruleset bypass actor) | `CHANGELOG_APP_PRIVATE_KEY` Actions secret on the repos that run `assemble-changelog` only |
+| `renovate_app_private_key_b64` | The Renovate App (repo-scoped: installed on `terraform` and `terraform-admin` only; no ruleset bypass) | `RENOVATE_APP_PRIVATE_KEY` Actions secret on `terraform` (stored decoded). `terraform-admin`'s own copy is hand-set, see below |
 | `flux_app_private_key_b64` | `tnoff-flux` (Contents read on `docker-apps`) | `bootstrap/`: the `.envrc` locally and the `bootstrap-plan` / `bootstrap-apply` Environment secrets in CI (never a repo-level secret) |
 | `backstage_app_private_key_b64` | `tnoff-backstage` (Contents + Metadata read) | The runtime secrets vault (stored decoded), then ESO -> `backstage-github-app-credentials` |
 | `public_probe_dispatcher_app_private_key_b64` | The public-probe dispatcher App (Actions: write only, on the five repos it dispatches; deliberately not `tnoff-ci`, which is a ruleset bypass actor) | The runtime secrets vault (stored decoded), then ESO -> `public-probe-dispatcher` in `monitoring` |
 
-The seventh, the Renovate App for this repo only, is not an input here (the bootstrap stack cannot own its own repo): its `RENOVATE_APP_CLIENT_ID` and `RENOVATE_APP_PRIVATE_KEY` are hand-set secrets on `tnoff/terraform-admin`.
+The Renovate App is the one App with a copy this stack cannot manage: `terraform-admin`'s own `RENOVATE_APP_CLIENT_ID` and `RENOVATE_APP_PRIVATE_KEY` are hand-set (the bootstrap stack cannot own its own repo). `terraform`'s copy comes from the two `renovate_app_*` inputs, so one key rotation has two destinations.
 
-Procedure (the six above):
+Procedure:
 
 1. In the App's settings (`https://github.com/settings/apps/<app>`) generate a
    new private key. Leave the old one active.
@@ -226,9 +227,9 @@ Per-App steps:
   `terraform/infra`, so land a change under `infra/` for it to re-apply.
   Neither `terraform` nor this repo holds a copy: the App is not installed on
   either, and the one `terraform` workflow that read it (Renovate) is paused.
-- **Renovate App (this repo only):** its `RENOVATE_APP_CLIENT_ID` and
-  `RENOVATE_APP_PRIVATE_KEY` secrets are hand-managed (the bootstrap stack
-  cannot own its own repo):
+- **Renovate App:** the apply above updates `terraform`'s `RENOVATE_APP_PRIVATE_KEY`
+  (and `RENOVATE_APP_CLIENT_ID`). `terraform-admin`'s own copy is hand-managed (the
+  bootstrap stack cannot own its own repo), so set it too, from the same new key:
 
   ```bash
   gh secret set RENOVATE_APP_PRIVATE_KEY --repo tnoff/terraform-admin < key.pem
@@ -386,7 +387,7 @@ decided 2026-11-28 (tnoff/terraform#341):
 
 | Credential | Rotate every |
 |---|---|
-| GitHub App private keys (`tnoff-terraform`, `tnoff-ci`, changelog, `tnoff-flux`, `tnoff-backstage`, Renovate for this repo) | 12 months |
+| GitHub App private keys (`tnoff-terraform`, `tnoff-ci`, changelog, `tnoff-flux`, `tnoff-backstage`, Renovate) | 12 months |
 | `OIDC_EXCHANGE_CLIENT_SECRET` (token-exchange app client secret) | 12 months |
 | Everything else operator-rotated | when the tracker flags it, or the vendor expires it |
 

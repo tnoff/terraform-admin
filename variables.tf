@@ -467,6 +467,17 @@ variable "changelog_app_private_key_b64" {
   sensitive   = true
 }
 
+variable "renovate_app_client_id" {
+  type        = string
+  description = "Client ID of the Renovate GitHub App (Iv23li... form), the repo-scoped App installed on terraform and terraform-admin only. Written to terraform as the RENOVATE_APP_CLIENT_ID Actions secret, which its scheduled Renovate job passes to the reusable renovate workflow. No numeric App ID is needed: this App is not a ruleset bypass actor. terraform-admin's own copy is hand-set, because a stack cannot own its own repo's secrets."
+}
+
+variable "renovate_app_private_key_b64" {
+  type        = string
+  description = "Base64 of the Renovate GitHub App private key PEM, single line, for the same reason as ci_app_private_key_b64. Produce with `base64 -w0 <app>.private-key.pem`; terraform_repo decodes it so the RENOVATE_APP_PRIVATE_KEY Actions secret holds the PEM itself."
+  sensitive   = true
+}
+
 variable "gitlab_api_key" {
   description = "GitLab personal access token for admin user"
   type        = string
