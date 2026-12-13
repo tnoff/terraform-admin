@@ -38,11 +38,13 @@ locals {
 # Neither this repo nor `terraform` holds the tnoff-ci App credentials (CI_APP_*):
 # the App is not installed on either, so a key there could mint nothing and would
 # only be a spare copy of the key that can write to every fleet repo. They were
-# dropped from `terraform` on 2026-12-03 (tnoff/terraform#341); the one workflow that
-# read them, its Renovate job, is paused until a repo-scoped App replaces it. This
-# repo's own hand-managed secrets are the Renovate App's (see docs/secret-rotation.md).
+# dropped from `terraform` on 2026-12-03 (tnoff/terraform#341). What `terraform`
+# holds instead is the repo-scoped Renovate App (RENOVATE_APP_*), the same App
+# terraform-admin's own hand-set RENOVATE_APP_* secrets belong to (see
+# docs/secret-rotation.md). `terraform`'s scheduled Renovate job was paused in
+# tnoff/terraform#347 until this App could be installed there.
 #
-# Only the App credentials are set below. The ~18 values that are genuinely
+# Only the Renovate App credentials are set below. The ~18 values that are genuinely
 # "what CI is allowed to know" continue to come from
 # github_actions_secret.terraform above, off local.terraform_ci_vars.
 #
@@ -69,7 +71,12 @@ module "terraform_repo" {
 
   repo_labels = local.triage_labels
 
-  # No tnoff-ci App credentials here (see above). The CI values `terraform` needs are pushed
+  # The Renovate App's credentials, under the names the reusable renovate workflow
+  # callers read. The key is stored decoded: the workflow wants the PEM itself. No
+  # tnoff-ci credentials here (see above). The CI values `terraform` needs are pushed
   # by github_actions_secret.terraform off local.terraform_ci_vars, not from this block.
-  action_secrets = {}
+  action_secrets = {
+    RENOVATE_APP_CLIENT_ID   = var.renovate_app_client_id
+    RENOVATE_APP_PRIVATE_KEY = base64decode(var.renovate_app_private_key_b64)
+  }
 }
