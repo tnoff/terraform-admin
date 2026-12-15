@@ -50,7 +50,7 @@ spec:
 #
 # Deliberately omitted: non-secret variables (IDs, regions, names, the SSH public
 # key, GitHub App/installation IDs) and the state-bucket machinery. In-cluster Secrets that terraform/apps derives
-# from OCI keys and bucket credentials (os-push creds, scanner configs,
+# from OCI keys and bucket credentials (scanner configs,
 # flux_system_*) are plumbing, not originating credentials, so they are not
 # listed.
 apiVersion: backstage.io/v1alpha1
