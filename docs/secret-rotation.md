@@ -172,9 +172,11 @@ Procedure:
    the corresponding `github_actions_secret.terraform["TF_VAR_<name>"]` to
    update in place. Then `terraform apply`.
 4. Confirm it landed: `gh secret list --repo tnoff/terraform` shows a fresh
-   *updated* time for `TF_VAR_<name>`, and
-   `gh variable list --repo tnoff/terraform --json name,value` (the `TF_VAR_<NAME>_ROTATED_AT` entry; `gh variable get` does not exist) shows
-   today (the timestamps are public variables, not secrets).
+   *updated* time for `TF_VAR_<name>`, and the `rotation_<name>` secret in the
+   runtime secrets vault has a new version (see
+   [Rotation stamps](#rotation-stamps)). The `*_rotated_at` timestamps are no
+   longer pushed to `terraform` as variables; only the `tnoff-flux` key's still
+   goes out, to the bootstrap Environments.
 5. Land a trivial change under the consuming stack's directory (see
    [How a rotation reaches consumers](#how-a-rotation-reaches-consumers)) and
    confirm `apply:<stack>` succeeded.
@@ -192,6 +194,28 @@ Caveats:
 - **`discord_management_token` and the bot token** are two different bot
   applications; never point `terraform/discord` at the live bot's token (see
   [AGENTS.md](AGENTS.md#two-discord-bot-tokens-not-one)).
+
+### Rotation stamps
+
+Credentials that never become a Kubernetes Secret (the admin-only ones above)
+have no Vault secret of their own to age. For each, `runtime-secrets.tf` writes
+a `rotation_<name>` secret whose value is the `time_static.<name>_rotated_at`
+stamp from `rotation-tracking.tf`. The value is not sensitive and nothing reads
+it: a rotation replaces the stamp, which creates a new secret version, and the
+secret-age tracker ages the credential by that version's creation time.
+
+| Vault secret | Credential |
+|---|---|
+| `rotation_discord_management_token` | `discord_management_token` |
+| `rotation_gitlab_api_key` | `gitlab_api_key` |
+| `rotation_ssh_public_key` | `ssh_public_key` |
+| `rotation_ci_app_private_key` | `tnoff-ci` App key |
+| `rotation_changelog_app_private_key` | Changelog App key |
+| `rotation_terraform_app_private_key` | `tnoff-terraform` App key |
+| `rotation_oidc_exchange_client_secret` | token-exchange app client secret |
+
+A new operator-rotated input needs a stamp in `rotation-tracking.tf` and a
+`rotation_<name>` entry in `runtime-secrets.tf`, or the tracker will not see it.
 
 ## GitHub App private keys
 
@@ -382,7 +406,8 @@ federated and has no password, API key or token. Re-list the users with
 ## Cadence
 
 Nothing enforces a schedule. The secret-age tracker reports each credential's
-age from the timestamps and annotations described above. Target cadence,
+age from Vault secret versions (runtime secrets and the rotation stamps above)
+and from annotations on the Kubernetes Secrets it still reads. Target cadence,
 decided 2026-11-28 (tnoff/terraform#341):
 
 | Credential | Rotate every |
