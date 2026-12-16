@@ -6,11 +6,23 @@ name: Scheduled
 # a ci pool that scaled to zero, which is the cold-start pile-up behind the
 # runner_system_failure cluster in docs/projects/gitlab-ci-metrics.md. That pool
 # is irrelevant now, but keeping the stagger costs nothing.
+#
+# The cron runs both jobs. A manual run does Renovate only by default, since that is nearly always the reason to run
+# it by hand, and branch cleanup is an opt-in.
 
 on:
   schedule:
     - cron: '23 2 * * 0'
   workflow_dispatch:
+    inputs:
+      renovate:
+        description: 'Run Renovate'
+        type: boolean
+        default: true
+      branch_cleanup:
+        description: 'Prune stale automation branches'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +47,7 @@ jobs:
   #     outside the App's installation (tox-dev/tox, open-telemetry).
   renovate:
     name: Renovate
+    if: github.event_name == 'schedule' || inputs.renovate
     # Its own App, installed on this repo only (tnoff/terraform#341). tnoff-ci
     # is not installed here: a leaked key for an account-wide App must not be
     # able to push to the repo that holds the admin credentials. main is
@@ -47,6 +60,7 @@ jobs:
 
   branch-cleanup:
     name: Branch cleanup
+    if: github.event_name == 'schedule' || inputs.branch_cleanup
     permissions:
       contents: write
       pull-requests: read

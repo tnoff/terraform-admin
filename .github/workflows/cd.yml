@@ -1,0 +1,58 @@
+name: CD
+
+# Runs on a push to the default branch that changes the docs, and publishes this repo's mkdocs.yml + docs/ to Backstage
+# TechDocs. That is the whole of CD here: the repo has no VERSION, no release and no image, it is never applied by CI,
+# and it is not mirrored to GitLab. It replaces techdocs-publish.yml and keeps the same trigger, but the list of paths
+# is the docs scope: docs/, mkdocs.yml, catalog-info.yaml, and the root pages docs/ symlinks to (README, AGENTS,
+# DEVELOPMENT, CONTRIBUTING, terraform.md).
+#
+# A workflow-level `paths:` filter is right here and wrong in ci.yml: nothing requires this workflow's check, so
+# skipping the whole run costs nothing and saves a runner (this repo is private and billed). If CD ever gains another
+# job, move the filter into a scope step the way the other repos do.
+#
+# Builds with @techdocs/cli and publishes straight to the S3-compatible TechDocs storage bucket. The backstage backend
+# runs with techdocs.builder: external because it has no Docker, so something else has to build and publish -- see
+# docker-apps + tnoff/backstage#20.
+#
+# Publishes with a short-lived OCI token from this job's GitHub OIDC identity, not a stored S3 key
+# (tnoff/terraform#217). OCI maps this repo's push to main to the user that may write only default/component/terraform-admin/
+# in the TechDocs bucket (tnoff/terraform oci/techdocs-publishers.tf). That trust is keyed on the push's `sub`, not on
+# a workflow file name, so renaming techdocs-publish.yml keeps it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'DEVELOPMENT.md'
+      - 'CONTRIBUTING.md'
+      - 'terraform.md'
+      - 'mkdocs.yml'
+      - 'catalog-info.yaml'
+      - '.github/workflows/cd.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+# Without this, permissions default to whatever the repo/org falls back to (potentially write-all) instead of being
+# pinned explicitly. This workflow only reads the repo; the callee needs id-token: write to mint the OIDC token.
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  techdocs:
+    name: Publish TechDocs
+    uses: tnoff/github-workflows/.github/workflows/techdocs-publish-oidc.yml@717d50d682ec44c1e8a7b73e18f12a90735cc4d8  # techdocs-publish-oidc-v1.1.2
+    with:
+      entity_ref: default/Component/terraform-admin
+      techdocs_bucket_name: backstage_techdocs
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}

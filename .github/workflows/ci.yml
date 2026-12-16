@@ -1,13 +1,11 @@
 name: CI
 
-# Pull-request checks. This repo had NONE until now -- `scheduled.yml` and
-# `notify-failure.yml` were the whole Actions surface, so every PR merged
-# unexamined and "green" meant "nothing ran".
+# Pull-request checks. One file per concern (this, cd.yml, scheduled.yml), and as few jobs as readable: the secret
+# scan, pre-commit, checkov and the workflow contracts check share one job, and `CI result` is the aggregate. Shared
+# logic comes from tnoff/github-workflows, SHA-pinned; Renovate's github-actions manager keeps the pins current.
 #
-# That gap is what this closes. It was found on 2026-09-08 while fixing a
-# contract break that killed `Release` in nine repos: this repo pins three
-# reusable workflows and had nothing capable of noticing if one of those pins
-# stopped matching its caller.
+# This repo had NO PR checks until 2026-09-08, when a contract break that killed `Release` in nine repos showed that
+# nothing here could notice a pinned reusable workflow stop matching its caller.
 #
 # ---------------------------------------------------------------------------
 # THESE CHECKS ARE ADVISORY, and that is not a choice made here
@@ -28,6 +26,8 @@ name: CI
 on:
   pull_request:
 
+# One in-flight run per PR. Renovate force-pushes on rebase (rebaseWhen: behind-base-branch), and without this every
+# rebase leaves its predecessor running to completion.
 concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -36,100 +36,133 @@ permissions:
   contents: read
 
 jobs:
-  # Runs .pre-commit-config.yaml verbatim, so the local hooks and CI cannot
-  # drift. Both hooks are `language: docker_image` and both WRITE
-  # (`terraform fmt -write=true`, `terraform-docs .`), so pre-commit fails
-  # when a file changes -- which is exactly the check: terraform.md going
-  # stale against the .tf files is this repo's known rot.
-  #
-  # pre-commit.yml's header says terraform-admin "cannot use this as written"
-  # because it installs Python tooling only. Measured 2026-09-09 and that is
-  # not true here: docker_image hooks need Docker, not terraform on PATH, and
-  # hosted runners have Docker. Both hooks pass against this repo's HEAD.
-  pre-commit:
-    name: pre-commit
-    uses: tnoff/github-workflows/.github/workflows/pre-commit.yml@932945598281d1716c7cdca47df80747711eafb0  # pre-commit-v1.0.1
 
-  secrets:
-    name: Scan for secrets
-    uses: tnoff/github-workflows/.github/workflows/trufflehog.yml@b56606873ed2a7885779f3106a6beaeda4a30e28  # trufflehog-v1.0.3
-
-  # The check this repo was missing. scheduled.yml pins three reusable
-  # workflows; a `uses:` whose inputs or secrets stop matching the pinned
-  # callee fails at STARTUP -- no job, no check, no workflow_run event -- and
-  # with no PR CI at all there was nothing that could ever have caught it.
-  contracts:
-    name: Workflow contracts
-    uses: tnoff/github-workflows/.github/workflows/check-workflow-contracts.yml@adea087c43d56fd13d5b1abf2d5f2ba3e695784d  # check-workflow-contracts-v1.0.0
-
-  # Checkov's Terraform-resource security rules, ported from
-  # terraform-modules#71-74 and terraform's own checkov job. Two things are
-  # specific to this repo:
+  # Decides which checks a PR needs, from the files it changes. This repo is private and billed, and most PRs here are
+  # docs-only, so the two heavy tools (the pre-commit hooks pull Docker images; checkov pulls its own) run only when a
+  # file they look at changed.
   #
-  #   --download-external-modules is required -- every real resource here
-  #   lives in a module pulled from terraform-modules via a git:: source.
+  #   terraform  **/*.tf, .terraform.lock.hcl, .terraform-docs.yml, terraform.md (generated: a hand edit is caught by the
+  #              terraform-docs hook), .pre-commit-config.yaml, ci/, bin/, .github/ (checkov also scans workflows)
+  #   workflows  .github/
   #
-  #   checkov's bundled HCL parser (python-hcl2, not HashiCorp's own) could
-  #   not read main.tf (now split across several files) at all before this PR -- a real upstream bug with `&&`
-  #   starting a continuation line inside a for-expression's `if` clause. The
-  #   two occurrences (terraform_github_secrets/terraform_github_variables)
-  #   are reformatted onto one line each in this same PR, verified both
-  #   `terraform fmt`-clean and semantically identical. Without that fix
-  #   checkov silently sees almost nothing in this repo -- that file was
-  #   essentially all of it.
+  # This is an ALLOW-list: a path not named here runs neither tool. The secret scan is not gated at all: a committed
+  # token is exactly what a docs-only PR can carry.
   #
-  #   CKV_GIT_3 (vulnerability alerts disabled) -- checks the DEPRECATED
-  #   github_repository.vulnerability_alerts attribute, not the modern
-  #   github_repository_vulnerability_alerts companion resource the module
-  #   actually uses (the provider's own docs say to use that resource
-  #   INSTEAD of the deprecated attribute). module.terraform_repo now sets
-  #   enable_vulnerability_alerts = true, which creates that companion
-  #   resource and genuinely turns Dependabot alerts on -- checkov's check
-  #   just can't see a pattern it predates.
+  # This MUST stay a job-level `if:` on the steps below and never become a workflow-level `paths:` filter. A required
+  # check that never reports blocks the PR forever, where a SKIPPED one scores as success -- and `CI result` is the
+  # one context a ruleset would require if this repo ever goes public.
   #
-  # In `result`'s needs below despite the blanket-advisory posture above,
-  # matching every other job here: nothing is left open, so there's no
-  # reason to hold it out.
-  checkov:
-    name: Checkov (Terraform security scan)
+  # An empty diff runs everything. A git error fails this job (set -e), which fails `CI result`: the PR is flagged
+  # rather than quietly skipped.
+  changes:
+    name: Detect what changed
     runs-on: ubuntu-26.04
-    permissions:
-      contents: read
+    outputs:
+      terraform: ${{ steps.filter.outputs.terraform }}
+      workflows: ${{ steps.filter.outputs.workflows }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
 
-      - name: Run checkov
+      - name: Filter
+        id: filter
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --quiet origin "${BASE_REF}"
+          FILES="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
+          echo "changed files:"
+          printf '%s\n' "${FILES}" | sed -n 's/^/  /p'
+
+          # Sets the output to true when any changed file matches the pattern. No files at all means
+          # something is off (or an empty PR), so run everything.
+          flag() {
+            local name="$1" pattern="$2" value=false
+            if [ -z "${FILES}" ] || printf '%s\n' "${FILES}" | grep -qE "${pattern}"; then
+              value=true
+            fi
+            echo "${name}: ${value}"
+            echo "${name}=${value}" >> "$GITHUB_OUTPUT"
+          }
+          flag terraform '^(.*\.tf$|\.terraform\.lock\.hcl$|\.terraform-docs\.yml$|terraform\.md$|\.pre-commit-config\.yaml$|ci/|bin/|\.github/)'
+          flag workflows '^\.github/'
+
+  # Secret scan, pre-commit, checkov and workflow contracts in one job (composite actions and plain steps, so one
+  # runner and one checkout). Hosted runners have Docker, which the pre-commit hooks and checkov both need.
+  checks:
+    name: Secrets, pre-commit, checkov and workflow contracts
+    needs: changes
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets
+        uses: tnoff/github-workflows/actions/trufflehog@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-trufflehog-v1.0.0
+
+      # Runs .pre-commit-config.yaml verbatim, so the local hooks and CI cannot drift. Both hooks are
+      # `language: docker_image` and both WRITE (`terraform fmt -write=true`, `terraform-docs .`), so pre-commit fails
+      # when a file changes -- which is exactly the check: terraform.md going stale against the .tf files is this
+      # repo's known rot. Docker hooks need Docker, not terraform on PATH, and hosted runners have Docker.
+      - name: Pre-commit
+        if: needs.changes.outputs.terraform == 'true'
+        uses: tnoff/github-workflows/actions/pre-commit@73ae0b68c09a87e2aebb27b8233602b3fbf289df  # action-pre-commit-v1.0.0
+
+      # Checkov's Terraform-resource security rules, ported from terraform-modules#71-74 and terraform's own checkov
+      # job. Two things are specific to this repo:
+      #
+      #   --download-external-modules is required -- every real resource here lives in a module pulled from
+      #   terraform-modules via a git:: source.
+      #
+      #   CKV_GIT_3 (vulnerability alerts disabled) checks the DEPRECATED github_repository.vulnerability_alerts
+      #   attribute, not the modern github_repository_vulnerability_alerts companion resource the module actually
+      #   uses (the provider's own docs say to use that resource INSTEAD of the deprecated attribute).
+      #   module.terraform_repo sets enable_vulnerability_alerts = true, which creates that companion resource and
+      #   genuinely turns Dependabot alerts on -- checkov's check just can't see a pattern it predates.
+      #
+      #   CKV_GHA_7 (workflow_dispatch inputs must be empty, so a build's output cannot be steered by a user) --
+      #   scheduled.yml's manual run has `renovate` and `branch_cleanup` checkboxes, which only choose which
+      #   maintenance jobs run. Nothing in this repo is built, so there is no build output for an input to affect.
+      #   (Same skip, same reason, in terraform-modules.)
+      #
+      # (checkov's bundled HCL parser could not read main.tf, now split across several files, until a `&&` starting a
+      # continuation line inside a for-expression's `if` clause was reformatted onto one line. Without that, checkov
+      # silently sees almost nothing in this repo.)
+      - name: Checkov (Terraform security scan)
+        if: needs.changes.outputs.terraform == 'true'
         run: |
           docker run --rm -v "${PWD}:/src" bridgecrew/checkov:3.3.20 \
             -d /src --compact --quiet --download-external-modules true \
-            --skip-check CKV_GIT_3,CKV_OCI_7,CKV_GIT_4,CKV_GLB_1,CKV_GLB_3,CKV_GLB_4
+            --skip-check CKV_GIT_3,CKV_OCI_7,CKV_GIT_4,CKV_GLB_1,CKV_GLB_3,CKV_GLB_4,CKV_GHA_7
+
+      # scheduled.yml pins three reusable workflows; a `uses:` whose inputs or secrets stop matching the pinned callee
+      # fails at STARTUP -- no job, no check, no workflow_run event -- so only this check can catch it.
+      - name: Check workflow contracts
+        if: needs.changes.outputs.workflows == 'true'
+        uses: tnoff/github-workflows/actions/check-workflow-contracts@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-check-workflow-contracts-v1.0.0
 
   result:
     name: CI result
-    # The fleet-standard single context. Advisory here for the plan reason
-    # above, but shaped so it never needs rewriting: this job always runs and
-    # its name never changes, and `skipped` deliberately passes so a fork PR
-    # skipping the cascade is not a failure.
+    # The fleet-standard single context. Advisory here for the plan reason above, but shaped so it never needs
+    # rewriting: this job always runs and its name never changes, and `skipped` deliberately passes.
     if: always()
-    needs: [pre-commit, secrets, contracts, checkov]
+    needs: [changes, checks]
     runs-on: ubuntu-26.04
-    permissions:
-      contents: read
     steps:
       - name: Summarise
         run: |
-          echo "pre-commit: ${{ needs['pre-commit'].result }}"
-          echo "secrets:    ${{ needs.secrets.result }}"
-          echo "contracts:  ${{ needs.contracts.result }}"
-          echo "checkov:    ${{ needs.checkov.result }}"
+          echo "changes: ${{ needs.changes.result }}"
+          echo "checks:  ${{ needs.checks.result }}"
 
       - name: Fail if any job failed
         if: >-
-          needs['pre-commit'].result == 'failure' || needs['pre-commit'].result == 'cancelled' ||
-          needs.secrets.result == 'failure' || needs.secrets.result == 'cancelled' ||
-          needs.contracts.result == 'failure' || needs.contracts.result == 'cancelled' ||
-          needs.checkov.result == 'failure' || needs.checkov.result == 'cancelled'
+          needs.changes.result == 'failure' || needs.changes.result == 'cancelled' ||
+          needs.checks.result == 'failure' || needs.checks.result == 'cancelled'
         run: |
           echo "::error::One or more CI jobs did not pass."
           exit 1
