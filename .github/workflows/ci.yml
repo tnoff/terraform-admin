@@ -125,6 +125,11 @@ jobs:
       #   module.terraform_repo sets enable_vulnerability_alerts = true, which creates that companion resource and
       #   genuinely turns Dependabot alerts on -- checkov's check just can't see a pattern it predates.
       #
+      #   CKV_GHA_7 (workflow_dispatch inputs must be empty, so a build's output cannot be steered by a user) --
+      #   scheduled.yml's manual run has `renovate` and `branch_cleanup` checkboxes, which only choose which
+      #   maintenance jobs run. Nothing in this repo is built, so there is no build output for an input to affect.
+      #   (Same skip, same reason, in terraform-modules.)
+      #
       # (checkov's bundled HCL parser could not read main.tf, now split across several files, until a `&&` starting a
       # continuation line inside a for-expression's `if` clause was reformatted onto one line. Without that, checkov
       # silently sees almost nothing in this repo.)
@@ -133,7 +138,7 @@ jobs:
         run: |
           docker run --rm -v "${PWD}:/src" bridgecrew/checkov:3.3.20 \
             -d /src --compact --quiet --download-external-modules true \
-            --skip-check CKV_GIT_3,CKV_OCI_7,CKV_GIT_4,CKV_GLB_1,CKV_GLB_3,CKV_GLB_4
+            --skip-check CKV_GIT_3,CKV_OCI_7,CKV_GIT_4,CKV_GLB_1,CKV_GLB_3,CKV_GLB_4,CKV_GHA_7
 
       # scheduled.yml pins three reusable workflows; a `uses:` whose inputs or secrets stop matching the pinned callee
       # fails at STARTUP -- no job, no check, no workflow_run event -- so only this check can catch it.
