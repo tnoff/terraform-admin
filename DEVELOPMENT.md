@@ -193,12 +193,14 @@ pre-commit run terraform-docs --all-files
 disables `lockfile` because `.terraform.lock.hcl` is gitignored and would give
 inconsistent provider versions between local and CI.
 
-GitHub Actions run on pull requests: the pre-commit hooks (so a stale
-`terraform.md` fails), a trufflehog secret scan, workflow-contract checks and
-checkov, with `CI result` as the aggregate. Because the repo is private on a
-free plan these checks are advisory (nothing can block a merge). A weekly
-workflow runs Renovate and branch cleanup; `techdocs-publish.yml` publishes
-`docs/` to Backstage TechDocs. This stack is never applied by CI.
+GitHub Actions: `ci.yml` on pull requests, `cd.yml` on pushes to `main`, `scheduled.yml` weekly, plus the fleet
+failure notifier. The checks are one job: a trufflehog secret scan (always), the pre-commit hooks (so a stale
+`terraform.md` fails) and checkov (when a `.tf` file, `terraform.md`, the pre-commit config, `ci/`, `bin/` or
+`.github/` changed), and the workflow-contract check (when `.github/` changed), with `CI result` as the aggregate.
+Because the repo is private on a free plan these checks are advisory (nothing can block a merge). `cd.yml` publishes
+`docs/` to Backstage TechDocs when the docs changed; it is the only CD, since this stack is never applied by CI.
+`scheduled.yml` runs Renovate and branch cleanup weekly; a manual run does Renovate only unless you opt in to
+branch cleanup.
 
 ## Adding a workspace state bucket
 
