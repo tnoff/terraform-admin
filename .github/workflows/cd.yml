@@ -47,7 +47,7 @@ permissions:
 jobs:
   techdocs:
     name: Publish TechDocs
-    uses: tnoff/github-workflows/.github/workflows/techdocs-publish-oidc.yml@717d50d682ec44c1e8a7b73e18f12a90735cc4d8  # techdocs-publish-oidc-v1.1.2
+    uses: tnoff/github-workflows/.github/workflows/techdocs-publish-oidc.yml@057fc60270d3857b4b14de0361b7e9b6ee2889a1  # techdocs-publish-oidc-v1.1.4
     with:
       entity_ref: default/Component/terraform-admin
       techdocs_bucket_name: backstage_techdocs
