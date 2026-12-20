@@ -103,7 +103,7 @@ jobs:
           fetch-depth: 0
 
       - name: Scan for secrets
-        uses: tnoff/github-workflows/actions/trufflehog@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-trufflehog-v1.0.0
+        uses: tnoff/github-workflows/actions/trufflehog@48385f58043f047583c3fd5b55835b61b9b2c2d9  # action-trufflehog-v1.0.1
 
       # Runs .pre-commit-config.yaml verbatim, so the local hooks and CI cannot drift. Both hooks are
       # `language: docker_image` and both WRITE (`terraform fmt -write=true`, `terraform-docs .`), so pre-commit fails
