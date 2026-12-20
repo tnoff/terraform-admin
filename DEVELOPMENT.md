@@ -117,6 +117,40 @@ terraform apply
 terraform destroy   # tears down state buckets, IAM, KMS: only if you mean it
 ```
 
+### The patched github provider
+
+This stack runs `integrations/github` from a fork,
+[`tnoff/terraform-provider-github`](https://github.com/tnoff/terraform-provider-github)
+(upstream v6.13.0 plus the fork-PR contributor approval resources that
+terraform-modules' `github/repo` uses; upstream
+[#3446](https://github.com/integrations/terraform-provider-github/pull/3446) was
+closed unmerged). The source address is unchanged, so no `.tf` file or state
+changes; Terraform is pointed at a local mirror instead.
+
+- `ci/provider-fork.version` pins the fork release; `ci/install-provider-mirror.sh`
+  downloads it, verifies its checksum and attestation, and prints the CLI config
+  file. `bin/tf` runs it for you (needs `gh auth login`). For plain `terraform`:
+
+  ```bash
+  export TF_CLI_CONFIG_FILE="$(ci/install-provider-mirror.sh)"
+  ```
+
+  Without it, `init` fails on a checksum mismatch rather than using the
+  registry's provider, which lacks the resource.
+- `renovate.json` stops Renovate proposing registry versions of
+  `integrations/github`; terraform-modules digest bumps are not held.
+- To move to a new fork release, edit `ci/provider-fork.version`, then re-lock
+  every platform from the mirror:
+
+  ```bash
+  export TF_CLI_CONFIG_FILE="$(ci/install-provider-mirror.sh --all-platforms)"
+  terraform providers lock -fs-mirror="$(dirname "${TF_CLI_CONFIG_FILE}")" \
+    -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_amd64 -platform=darwin_arm64 \
+    registry.terraform.io/integrations/github
+  ```
+
+- Retire all of this once an upstream release has the resource.
+
 State is local, at the path configured in
 [provider.tf](https://github.com/tnoff/terraform-admin/blob/main/provider.tf),
 outside the repo tree. It holds plaintext secrets, so back it up only to an

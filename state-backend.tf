@@ -20,7 +20,7 @@ output "oci_namespace" {
 # ==============================================================================
 
 module "terraform_state_vault" {
-  source = "git::https://github.com/tnoff/terraform-modules.git//oci/secret-vault?ref=1e3c9cb8b8e75868ea5fe9c4f6be588f3f353972"
+  source = "git::https://github.com/tnoff/terraform-modules.git//oci/secret-vault?ref=527fac8413b1c9dc59861a13dd570cc8e5e731eb"
 
   compartment_ocid    = var.oci_tenancy_ocid
   display_name        = var.vault_name
@@ -41,7 +41,7 @@ module "terraform_state_vault" {
 # from the state one so its IAM and key are not coupled to state encryption.
 
 module "runtime_secrets_vault" {
-  source = "git::https://github.com/tnoff/terraform-modules.git//oci/secret-vault?ref=1e3c9cb8b8e75868ea5fe9c4f6be588f3f353972"
+  source = "git::https://github.com/tnoff/terraform-modules.git//oci/secret-vault?ref=527fac8413b1c9dc59861a13dd570cc8e5e731eb"
 
   compartment_ocid    = var.oci_tenancy_ocid
   display_name        = var.runtime_secrets_vault_name
@@ -68,7 +68,7 @@ output "runtime_secrets_key_id" {
 # ==============================================================================
 
 module "terraform_state_buckets" {
-  source                          = "git::https://github.com/tnoff/terraform-modules.git//oci/object-storage-bucket?ref=1e3c9cb8b8e75868ea5fe9c4f6be588f3f353972"
+  source                          = "git::https://github.com/tnoff/terraform-modules.git//oci/object-storage-bucket?ref=527fac8413b1c9dc59861a13dd570cc8e5e731eb"
   for_each                        = toset(var.workspaces)
   compartment_ocid                = var.oci_tenancy_ocid
   kms_key_ocid                    = module.terraform_state_vault.kms_key.id

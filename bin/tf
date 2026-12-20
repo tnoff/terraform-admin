@@ -40,6 +40,12 @@ die() { echo "tf: $*" >&2; exit 1; }
 # shellcheck source=bin/lib-keepass.sh
 source "${REPO_ROOT}/bin/lib-keepass.sh"
 
+# integrations/github is the patched fork (ci/provider-fork.version), not the
+# registry's build. Point terraform at the verified local mirror; needs `gh auth login`.
+TF_CLI_CONFIG_FILE="$("${REPO_ROOT}/ci/install-provider-mirror.sh")" ||
+  die "could not install the patched github provider mirror"
+export TF_CLI_CONFIG_FILE
+
 # Commands that can change state (or the files written next to it).
 mutating() {
   case "${1:-}" in
