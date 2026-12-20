@@ -7,7 +7,7 @@
 | <a name="requirement_github"></a> [github](#requirement\_github) | ~> 6.0 |
 | <a name="requirement_gitlab"></a> [gitlab](#requirement\_gitlab) | ~> 19.0 |
 | <a name="requirement_local"></a> [local](#requirement\_local) | ~> 2.0 |
-| <a name="requirement_oci"></a> [oci](#requirement\_oci) | ~> 9.0 |
+| <a name="requirement_oci"></a> [oci](#requirement\_oci) | ~> 10.0 |
 | <a name="requirement_time"></a> [time](#requirement\_time) | ~> 0.14 |
 | <a name="requirement_tls"></a> [tls](#requirement\_tls) | ~> 4.0 |
 
@@ -18,7 +18,7 @@
 | <a name="provider_github"></a> [github](#provider\_github) | ~> 6.0 |
 | <a name="provider_gitlab"></a> [gitlab](#provider\_gitlab) | ~> 19.0 |
 | <a name="provider_local"></a> [local](#provider\_local) | ~> 2.0 |
-| <a name="provider_oci"></a> [oci](#provider\_oci) | ~> 9.0 |
+| <a name="provider_oci"></a> [oci](#provider\_oci) | ~> 10.0 |
 | <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
 | <a name="provider_time"></a> [time](#provider\_time) | ~> 0.14 |
 | <a name="provider_tls"></a> [tls](#provider\_tls) | ~> 4.0 |
@@ -27,11 +27,11 @@
 
 | Name | Source | Version |
 | ---- | ------ | ------- |
-| <a name="module_runtime_secrets_vault"></a> [runtime\_secrets\_vault](#module\_runtime\_secrets\_vault) | git::https://github.com/tnoff/terraform-modules.git//oci/secret-vault | 1e3c9cb8b8e75868ea5fe9c4f6be588f3f353972 |
-| <a name="module_terraform_gitlab"></a> [terraform\_gitlab](#module\_terraform\_gitlab) | git::https://github.com/tnoff/terraform-modules.git//gitlab/repo | 1e3c9cb8b8e75868ea5fe9c4f6be588f3f353972 |
-| <a name="module_terraform_repo"></a> [terraform\_repo](#module\_terraform\_repo) | git::https://github.com/tnoff/terraform-modules.git//github/repo | 1e3c9cb8b8e75868ea5fe9c4f6be588f3f353972 |
-| <a name="module_terraform_state_buckets"></a> [terraform\_state\_buckets](#module\_terraform\_state\_buckets) | git::https://github.com/tnoff/terraform-modules.git//oci/object-storage-bucket | 1e3c9cb8b8e75868ea5fe9c4f6be588f3f353972 |
-| <a name="module_terraform_state_vault"></a> [terraform\_state\_vault](#module\_terraform\_state\_vault) | git::https://github.com/tnoff/terraform-modules.git//oci/secret-vault | 1e3c9cb8b8e75868ea5fe9c4f6be588f3f353972 |
+| <a name="module_runtime_secrets_vault"></a> [runtime\_secrets\_vault](#module\_runtime\_secrets\_vault) | git::https://github.com/tnoff/terraform-modules.git//oci/secret-vault | 527fac8413b1c9dc59861a13dd570cc8e5e731eb |
+| <a name="module_terraform_gitlab"></a> [terraform\_gitlab](#module\_terraform\_gitlab) | git::https://github.com/tnoff/terraform-modules.git//gitlab/repo | 527fac8413b1c9dc59861a13dd570cc8e5e731eb |
+| <a name="module_terraform_repo"></a> [terraform\_repo](#module\_terraform\_repo) | git::https://github.com/tnoff/terraform-modules.git//github/repo | 527fac8413b1c9dc59861a13dd570cc8e5e731eb |
+| <a name="module_terraform_state_buckets"></a> [terraform\_state\_buckets](#module\_terraform\_state\_buckets) | git::https://github.com/tnoff/terraform-modules.git//oci/object-storage-bucket | 527fac8413b1c9dc59861a13dd570cc8e5e731eb |
+| <a name="module_terraform_state_vault"></a> [terraform\_state\_vault](#module\_terraform\_state\_vault) | git::https://github.com/tnoff/terraform-modules.git//oci/secret-vault | 527fac8413b1c9dc59861a13dd570cc8e5e731eb |
 
 ## Resources
 
