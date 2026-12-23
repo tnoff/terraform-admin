@@ -56,7 +56,8 @@ jobs:
   # rather than quietly skipped.
   changes:
     name: Detect what changed
-    runs-on: ubuntu-26.04
+    # 1 vCPU runner, listed at about a third of the per-minute rate: this job only reads a git diff or aggregates results (docker-apps#1872).
+    runs-on: ubuntu-slim
     outputs:
       terraform: ${{ steps.filter.outputs.terraform }}
       workflows: ${{ steps.filter.outputs.workflows }}
@@ -152,7 +153,8 @@ jobs:
     # rewriting: this job always runs and its name never changes, and `skipped` deliberately passes.
     if: always()
     needs: [changes, checks]
-    runs-on: ubuntu-26.04
+    # 1 vCPU runner, listed at about a third of the per-minute rate: this job only reads a git diff or aggregates results (docker-apps#1872).
+    runs-on: ubuntu-slim
     steps:
       - name: Summarise
         run: |
