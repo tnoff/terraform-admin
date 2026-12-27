@@ -52,7 +52,7 @@ locals {
 # var.enable_ruleset`, and this repo is private, so no ruleset exists for an
 # actor to bypass. Rulesets on private repos need GitHub Pro.
 module "terraform_repo" {
-  source    = "git::https://github.com/tnoff/terraform-modules.git//github/repo?ref=527fac8413b1c9dc59861a13dd570cc8e5e731eb"
+  source    = "git::https://github.com/tnoff/terraform-modules.git//github/repo?ref=49d89f12e0767ce581fad28894a7d9b3377ee6f1"
   repo_name = "terraform"
 
   repo_description = "Layer-1 infrastructure: OKE, networking, apps, DNS, Discord and the GitHub/GitLab repo fleet"

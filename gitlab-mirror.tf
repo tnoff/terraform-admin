@@ -18,7 +18,7 @@ data "gitlab_group" "personal" {
 }
 
 module "terraform_gitlab" {
-  source           = "git::https://github.com/tnoff/terraform-modules.git//gitlab/repo?ref=527fac8413b1c9dc59861a13dd570cc8e5e731eb"
+  source           = "git::https://github.com/tnoff/terraform-modules.git//gitlab/repo?ref=49d89f12e0767ce581fad28894a7d9b3377ee6f1"
   name             = "terraform"
   namespace_id     = data.gitlab_group.personal.id
   visibility_level = "private"
