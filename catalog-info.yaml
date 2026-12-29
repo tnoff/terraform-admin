@@ -26,6 +26,7 @@ metadata:
     when each credential was last replaced.
 spec:
   type: infrastructure
+  system: fleet-management
   owner: group:default/admin
   lifecycle: production
   dependsOn:
@@ -407,6 +408,7 @@ metadata:
     separate from the CI and Flux Apps.
 spec:
   type: credential
+  system: fleet-management
   owner: group:default/admin
   dependencyOf:
     - component:default/terraform
@@ -423,6 +425,7 @@ metadata:
     tokens in CI.
 spec:
   type: credential
+  system: fleet-management
   owner: group:default/admin
   dependencyOf:
     - component:default/github-workflows
@@ -441,6 +444,7 @@ metadata:
     scheduled Renovate job uses to push branches and open PRs.
 spec:
   type: credential
+  system: fleet-management
   owner: group:default/admin
   dependencyOf:
     - component:default/github-workflows
@@ -456,6 +460,7 @@ metadata:
     terraform-admin's own GitLab provider. Operator-rotated; rotation-tracked.
 spec:
   type: credential
+  system: fleet-management
   owner: group:default/admin
   dependencyOf:
     - component:default/terraform-admin
@@ -486,6 +491,7 @@ metadata:
     else terraform does in OCI is applied with it; also reaches CI as OCI_API_KEY_B64.
 spec:
   type: credential
+  system: fleet-management
   owner: group:default/admin
   dependencyOf:
     - component:default/terraform
@@ -501,6 +507,7 @@ metadata:
     KeePass by bin/tf. Read-only by IAM policy.
 spec:
   type: credential
+  system: fleet-management
   owner: group:default/admin
   dependencyOf:
     - component:default/mcp-local
