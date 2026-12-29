@@ -477,6 +477,7 @@ metadata:
     input: it rotates itself when an apply runs in its last 14 days.
 spec:
   type: credential
+  system: ci-federation
   owner: group:default/admin
   dependencyOf:
     - component:default/fleet-mirror
