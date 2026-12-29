@@ -546,3 +546,114 @@ spec:
   type: vault
   system: cluster
   owner: group:default/admin
+---
+# Terraform state: one KMS-encrypted vault and one versioned bucket per workspace, defined in
+# state-backend.tf. The workspace list is var.workspaces (discord, infra, oci, bootstrap and trust
+# at the defaults); the admin state itself stays local. Hand-written, like the credentials above.
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: terraform-state-vault
+  description: >-
+    The OCI Vault and AES key that encrypt the Terraform state buckets
+    (module.terraform_state_vault in state-backend.tf), in the tenancy root compartment.
+    Separate from the runtime secrets vault so that its IAM and key are not coupled to state
+    encryption.
+spec:
+  type: vault
+  owner: group:default/admin
+  system: fleet-management
+  dependencyOf:
+    - component:default/terraform
+    - component:default/terraform-admin
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: terraform-state-discord-bucket
+  description: >-
+    Terraform state of the `discord` stack (backend `terraform-state-discord`). Versioned and
+    KMS-encrypted; previous versions move to archive after 30 days and are deleted after 90, and
+    incomplete uploads are aborted after 7. Created by module.terraform_state_buckets in
+    state-backend.tf, one per entry in var.workspaces.
+spec:
+  type: object-storage
+  owner: group:default/admin
+  system: fleet-management
+  dependsOn:
+    - resource:default/terraform-state-vault
+  dependencyOf:
+    - component:default/terraform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: terraform-state-infra-bucket
+  description: >-
+    Terraform state of the `infra` stack (backend `terraform-state-infra`). Versioned and
+    KMS-encrypted; previous versions move to archive after 30 days and are deleted after 90, and
+    incomplete uploads are aborted after 7. Created by module.terraform_state_buckets in
+    state-backend.tf, one per entry in var.workspaces.
+spec:
+  type: object-storage
+  owner: group:default/admin
+  system: fleet-management
+  dependsOn:
+    - resource:default/terraform-state-vault
+  dependencyOf:
+    - component:default/terraform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: terraform-state-oci-bucket
+  description: >-
+    Terraform state of the `oci` stack (backend `terraform-state-oci`). Versioned and
+    KMS-encrypted; previous versions move to archive after 30 days and are deleted after 90, and
+    incomplete uploads are aborted after 7. Created by module.terraform_state_buckets in
+    state-backend.tf, one per entry in var.workspaces.
+spec:
+  type: object-storage
+  owner: group:default/admin
+  system: fleet-management
+  dependsOn:
+    - resource:default/terraform-state-vault
+  dependencyOf:
+    - component:default/terraform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: terraform-state-bootstrap-bucket
+  description: >-
+    Terraform state of the `bootstrap` stack (backend `terraform-state-bootstrap`). Versioned
+    and KMS-encrypted; previous versions move to archive after 30 days and are deleted after 90,
+    and incomplete uploads are aborted after 7. Created by module.terraform_state_buckets in
+    state-backend.tf, one per entry in var.workspaces.
+spec:
+  type: object-storage
+  owner: group:default/admin
+  system: fleet-management
+  dependsOn:
+    - resource:default/terraform-state-vault
+  dependencyOf:
+    - component:default/terraform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: terraform-state-trust-bucket
+  description: >-
+    Terraform state of the `trust` stack (backend `terraform-state-trust`). Versioned and
+    KMS-encrypted; previous versions move to archive after 30 days and are deleted after 90, and
+    incomplete uploads are aborted after 7. Created by module.terraform_state_buckets in
+    state-backend.tf, one per entry in var.workspaces.
+spec:
+  type: object-storage
+  owner: group:default/admin
+  system: fleet-management
+  dependsOn:
+    - resource:default/terraform-state-vault
+  dependencyOf:
+    - component:default/terraform
