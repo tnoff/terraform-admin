@@ -66,6 +66,7 @@ metadata:
     crash-loop. Operator-rotated; rotation-tracked.
 spec:
   type: credential
+  system: discord
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -83,6 +84,7 @@ metadata:
     Terraform-only: never reaches the cluster. Operator-rotated; rotation-tracked.
 spec:
   type: credential
+  system: discord
   owner: group:default/admin
   dependencyOf:
     - component:default/terraform
@@ -99,6 +101,7 @@ metadata:
     read from the Vault secret version.
 spec:
   type: credential
+  system: discord
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -121,6 +124,7 @@ metadata:
     WIREGUARD_ADDRESSES).
 spec:
   type: credential
+  system: discord
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -215,6 +219,7 @@ metadata:
     bad rotation breaks DNS applies and certificate renewal together.
 spec:
   type: credential
+  system: cluster
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -233,6 +238,7 @@ metadata:
     mirror-openweather-key Secret in each mirror namespace by External Secrets Operator.
 spec:
   type: credential
+  system: magic-mirror
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -251,6 +257,7 @@ metadata:
     mirror-bart-key Secret in mirror-concord by External Secrets Operator.
 spec:
   type: credential
+  system: magic-mirror
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -270,6 +277,7 @@ metadata:
     Secrets Operator.
 spec:
   type: credential
+  system: magic-mirror
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -288,6 +296,7 @@ metadata:
     Operator syncs.
 spec:
   type: credential
+  system: eastbay-massage
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -305,6 +314,7 @@ metadata:
     Secrets Operator syncs.
 spec:
   type: credential
+  system: eastbay-massage
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -324,6 +334,7 @@ metadata:
     the grafana-sa-bootstrap Job.
 spec:
   type: credential
+  system: monitoring
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -342,6 +353,7 @@ metadata:
     Secret by External Secrets Operator.
 spec:
   type: credential
+  system: backstage
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -359,6 +371,7 @@ metadata:
     External Secrets Operator. Any random string works.
 spec:
   type: credential
+  system: backstage
   owner: group:default/admin
   dependsOn:
     - resource:default/runtime-secrets-vault
@@ -378,6 +391,7 @@ metadata:
     installation tokens from it, so nothing expires silently.
 spec:
   type: credential
+  system: cluster
   owner: group:default/admin
   dependencyOf:
     - component:default/docker-apps
@@ -522,4 +536,5 @@ metadata:
     never values.
 spec:
   type: vault
+  system: cluster
   owner: group:default/admin
